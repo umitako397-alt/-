@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AIごみ分別ナビ - 全国47都道府県・自治体対応＆マップルート案内</title>
+  <title>AIごみ分別ナビ - 全国47都道府県・自治体対応＆子ども分別ゲーム・マップ案内</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Noto Sans JP & Inter -->
+  <!-- Google Fonts: Noto Sans JP, Inter & M PLUS Rounded 1c (子ども向け丸ゴシック) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <!-- Google Maps JavaScript API（Cloudflare Workers /api/config 経由で安全に動的ロード） -->
@@ -68,6 +68,9 @@
       color: #1e293b;
       -webkit-tap-highlight-color: transparent;
     }
+    .font-rounded {
+      font-family: 'M PLUS Rounded 1c', 'Noto Sans JP', sans-serif;
+    }
     .camera-scan-line {
       position: absolute;
       top: 0;
@@ -90,6 +93,42 @@
     .custom-div-icon {
       background: transparent;
       border: none;
+    }
+    /* ふりがな表示・非表示制御 */
+    .furigana-container ruby {
+      ruby-align: center;
+    }
+    .furigana-container rt {
+      font-size: 0.62em;
+      font-weight: 800;
+      color: #047857;
+      letter-spacing: 0.02em;
+      user-select: none;
+    }
+    .furigana-container.furigana-on {
+      line-height: 2.15;
+    }
+    .furigana-container.furigana-off {
+      line-height: 1.65;
+    }
+    .furigana-container.furigana-off rt {
+      display: none !important;
+    }
+    /* ゲーム用アニメーション */
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop-in {
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes floatBounce {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatBounce 2.2s ease-in-out infinite;
     }
     /* Custom scrollbar */
     ::-webkit-scrollbar {
@@ -131,21 +170,25 @@
       </button>
     </div>
 
-    <!-- タブナビゲーション -->
-    <nav class="max-w-3xl mx-auto px-2 sm:px-4 flex border-t border-white/15 text-xs sm:text-sm font-bold">
-      <button id="tab-camera" onclick="switchTab('camera')" class="flex-1 py-2.5 text-center border-b-4 border-white text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
+    <!-- タブナビゲーション（5タブ構成：カメラ判定・品目検索・施設マップ・分別ゲーム・履歴） -->
+    <nav class="max-w-3xl mx-auto px-1 sm:px-4 flex border-t border-white/15 text-[11px] sm:text-sm font-bold">
+      <button id="tab-camera" onclick="switchTab('camera')" class="flex-1 py-2.5 px-1 text-center border-b-4 border-white text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
         <i class="fa-solid fa-camera"></i>
-        <span>カメラ・写真判定</span>
+        <span>カメラ<span class="hidden sm:inline">・写真</span>判定</span>
       </button>
-      <button id="tab-search" onclick="switchTab('search')" class="flex-1 py-2.5 text-center border-b-4 border-transparent text-emerald-100 hover:text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
+      <button id="tab-search" onclick="switchTab('search')" class="flex-1 py-2.5 px-1 text-center border-b-4 border-transparent text-emerald-100 hover:text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <span>品目一覧検索</span>
+        <span>品目<span class="hidden sm:inline">一覧</span>検索</span>
       </button>
-      <button id="tab-map" onclick="switchTab('map')" class="flex-1 py-2.5 text-center border-b-4 border-transparent text-emerald-100 hover:text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
+      <button id="tab-map" onclick="switchTab('map')" class="flex-1 py-2.5 px-1 text-center border-b-4 border-transparent text-emerald-100 hover:text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
         <i class="fa-solid fa-map-location-dot"></i>
-        <span>施設マップ・ルート</span>
+        <span>施設マップ</span>
       </button>
-      <button id="tab-history" onclick="switchTab('history')" class="flex-1 py-2.5 text-center border-b-4 border-transparent text-emerald-100 hover:text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
+      <button id="tab-game" onclick="switchTab('game')" class="flex-1 py-2.5 px-1 text-center border-b-4 border-transparent text-emerald-100 hover:text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
+        <i class="fa-solid fa-gamepad text-amber-300"></i>
+        <span>分別ゲーム</span>
+      </button>
+      <button id="tab-history" onclick="switchTab('history')" class="flex-1 py-2.5 px-1 text-center border-b-4 border-transparent text-emerald-100 hover:text-white transition flex items-center justify-center gap-1 sm:gap-1.5">
         <i class="fa-solid fa-clock-rotate-left"></i>
         <span>履歴</span>
       </button>
@@ -353,7 +396,50 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- 4. 判定履歴タブ -->
+    <!-- 4. 子ども向け ごみ分別ゲームタブ (ふりがなON/OFF対応) -->
+    <!-- ========================================== -->
+    <section id="view-game" class="hidden space-y-4 font-rounded">
+      <div id="game-furigana-root" class="furigana-container furigana-on space-y-4">
+
+        <!-- ゲーム上部コントロールバー（ふりがなON/OFFボタン・効果音ボタン・自治体表示） -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 rounded-2xl shadow-sm border-2 border-amber-200 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-9 h-9 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center text-lg font-black shadow-sm">
+              <i class="fa-solid fa-star"></i>
+            </span>
+            <div>
+              <p class="text-[11px] font-bold text-amber-800">
+                <span id="game-muni-label">三重県四日市市</span>のルールでチャレンジ！
+              </p>
+              <h2 class="text-base sm:text-lg font-black text-slate-900">
+                <ruby>楽<rt>たの</rt></ruby>しく<ruby>学<rt>まな</rt></ruby>ぼう！ごみ<ruby>分別<rt>ぶんべつ</rt></ruby>クイズ
+              </h2>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <!-- 漢字ふりがな ON / OFF ボタン -->
+            <button id="toggle-furigana-btn" onclick="toggleGameFurigana()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5 border-2 border-emerald-700" aria-pressed="true">
+              <span class="bg-white text-emerald-700 text-[11px] font-black px-1.5 py-0.5 rounded">あ</span>
+              <span id="furigana-btn-label">ふりがな：ON</span>
+            </button>
+
+            <!-- 効果音 ON / OFF ボタン -->
+            <button id="toggle-sound-btn" onclick="toggleGameSound()" class="bg-white hover:bg-slate-100 active:scale-95 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm border-2 border-slate-200 transition flex items-center gap-1" title="効果音（こうかおん）の切り替え">
+              <i id="game-sound-icon" class="fa-solid fa-volume-high text-amber-500"></i>
+              <span id="game-sound-label" class="hidden sm:inline">おとON</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ゲーム画面コンテンツコンテナ（JSでスタート画面・プレイ画面・結果画面を描画） -->
+        <div id="game-stage-container"></div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 5. 判定履歴タブ -->
     <!-- ========================================== -->
     <section id="view-history" class="hidden space-y-4">
       <div class="flex items-center justify-between">
@@ -515,141 +601,10 @@
     // =========================================================================
     // 1. 【全国・各都道府県・各自治体 データ格納スペース】
     // =========================================================================
-    // ★ ここに全国の都道府県・市区町村データを追加していけます！
-    // ★ 各都道府県キー（例: "東京都": { ... }）のブロック内に、市区町村オブジェクトを追加してください。
-    //
-    // 【新規自治体データ追加用テンプレート（コピー＆ペーストして使用してください）】
-    /*
-    "市区町村名": {
-      id: "muni_english_id",
-      prefecture: "都道府県名",
-      municipality: "市区町村名",
-      fullTitle: "都道府県名市区町村名",
-      shortName: "短縮名",
-      userAddress: "デフォルト拠点住所（例：〇〇市役所周辺）",
-      centerLat: 35.6812,
-      centerLng: 139.7671,
-      isOfficialData: true,
-      categories: [
-        "可燃ごみ", "不燃ごみ", "資源ごみ", "プラスチック製容器包装", "粗大ごみ", "市では収集しません"
-      ],
-      rulesSummary: [
-        {
-          title: "基本ルール見出し",
-          color: "emerald", // "amber" | "blue" | "red" | "emerald" から選択
-          icon: "fa-recycle", // "fa-ruler" | "fa-scissors" | "fa-triangle-exclamation" | "fa-recycle"
-          text: "ルールの詳細説明テキスト"
-        }
-      ],
-      aiPromptRules: `
-        【〇〇市特有の重要ルール】
-        1. サイズ規定: 〇〇cmを超えるものは粗大ごみ。
-        2. プラスチック分別: プラマーク付きは資源、それ以外は可燃ごみ。
-      `,
-      facilities: [
-        {
-          id: "muni_clean_center",
-          type: "center", // "center"(処理施設) | "office"(相談窓口) | "civic"(回収ボックス拠点)
-          typeLabel: "直接持ち込み処理施設",
-          name: "〇〇市クリーンセンター",
-          address: "都道府県市区町村〇〇1-2-3",
-          lat: 35.6850,
-          lng: 139.7700,
-          hours: "月曜〜金曜 8:30〜16:30",
-          phone: "000-000-0000",
-          targets: "粗大ごみ、多量ごみ",
-          note: "自己搬入時は本人確認書類が必要です。",
-          color: "#059669" // #059669(緑), #7c3aed(紫), #2563eb(青)
-        }
-      ],
-      items: [
-        { kana: "あ", name: "アイロン", cat: "不燃ごみ", note: "コードは束ねて出す", facilityId: "" },
-        { kana: "か", name: "傘", cat: "不燃ごみ", note: "", facilityId: "" }
-      ]
-    },
-    */
-
     const NATIONAL_MUNICIPALITY_DB = {
-      // -----------------------------------------------------------------------
-      // 【北海道・東北地方】
-      // -----------------------------------------------------------------------
-      "北海道": {
-        // 例: "札幌市": { ... } をここに追加
-      },
-      "青森県": {
-        // 例: "青森市": { ... } をここに追加
-      },
-      "岩手県": {
-        // 例: "盛岡市": { ... } をここに追加
-      },
-      "宮城県": {
-        // 例: "仙台市": { ... } をここに追加
-      },
-      "秋田県": {
-        // 例: "秋田市": { ... } をここに追加
-      },
-      "山形県": {
-        // 例: "山形市": { ... } をここに追加
-      },
-      "福島県": {
-        // 例: "福島市": { ... } をここに追加
-      },
-
-      // -----------------------------------------------------------------------
-      // 【関東地方】
-      // -----------------------------------------------------------------------
-      "茨城県": {
-        // 例: "水戸市": { ... } をここに追加
-      },
-      "栃木県": {
-        // 例: "宇都宮市": { ... } をここに追加
-      },
-      "群馬県": {
-        // 例: "前橋市": { ... } をここに追加
-      },
-      "埼玉県": {
-        // 例: "さいたま市": { ... } をここに追加
-      },
-      "千葉県": {
-        // 例: "千葉市": { ... } をここに追加
-      },
-      "東京都": {
-        // 例: "新宿区": { ... }, "世田谷区": { ... } をここに追加
-      },
-      "神奈川県": {
-        // 例: "横浜市": { ... }, "川崎市": { ... } をここに追加
-      },
-
-      // -----------------------------------------------------------------------
-      // 【中部地方（甲信越・北陸・東海）】
-      // -----------------------------------------------------------------------
-      "新潟県": {
-        // 例: "新潟市": { ... } をここに追加
-      },
-      "富山県": {
-        // 例: "富山市": { ... } をここに追加
-      },
-      "石川県": {
-        // 例: "金沢市": { ... } をここに追加
-      },
-      "福井県": {
-        // 例: "福井市": { ... } をここに追加
-      },
-      "山梨県": {
-        // 例: "甲府市": { ... } をここに追加
-      },
-      "長野県": {
-        // 例: "長野市": { ... } をここに追加
-      },
-      "岐阜県": {
-        // 例: "岐阜市": { ... } をここに追加
-      },
-      "静岡県": {
-        // 例: "静岡市": { ... }, "浜松市": { ... } をここに追加
-      },
-      "愛知県": {
-        // 例: "名古屋市": { ... } をここに追加
-      },
+      "北海道": {}, "青森県": {}, "岩手県": {}, "宮城県": {}, "秋田県": {}, "山形県": {}, "福島県": {},
+      "茨城県": {}, "栃木県": {}, "群馬県": {}, "埼玉県": {}, "千葉県": {}, "東京都": {}, "神奈川県": {},
+      "新潟県": {}, "富山県": {}, "石川県": {}, "福井県": {}, "山梨県": {}, "長野県": {}, "岐阜県": {}, "静岡県": {}, "愛知県": {},
       "三重県": {
         // ▼ 登録済み自治体 1: 三重県四日市市（公式品目別一覧表データ）
         "四日市市": {
@@ -1196,97 +1151,14 @@
           ]
         }
       },
-
-      // -----------------------------------------------------------------------
-      // 【近畿地方】
-      // -----------------------------------------------------------------------
-      "滋賀県": {
-        // 例: "大津市": { ... } をここに追加
-      },
-      "京都府": {
-        // 例: "京都市": { ... } をここに追加
-      },
-      "大阪府": {
-        // 例: "大阪市": { ... }, "堺市": { ... } をここに追加
-      },
-      "兵庫県": {
-        // 例: "神戸市": { ... } をここに追加
-      },
-      "奈良県": {
-        // 例: "奈良市": { ... } をここに追加
-      },
-      "和歌山県": {
-        // 例: "和歌山市": { ... } をここに追加
-      },
-
-      // -----------------------------------------------------------------------
-      // 【中国地方】
-      // -----------------------------------------------------------------------
-      "鳥取県": {
-        // 例: "鳥取市": { ... } をここに追加
-      },
-      "島根県": {
-        // 例: "松江市": { ... } をここに追加
-      },
-      "岡山県": {
-        // 例: "岡山市": { ... } をここに追加
-      },
-      "広島県": {
-        // 例: "広島市": { ... } をここに追加
-      },
-      "山口県": {
-        // 例: "山口市": { ... } をここに追加
-      },
-
-      // -----------------------------------------------------------------------
-      // 【四国地方】
-      // -----------------------------------------------------------------------
-      "徳島県": {
-        // 例: "徳島市": { ... } をここに追加
-      },
-      "香川県": {
-        // 例: "高松市": { ... } をここに追加
-      },
-      "愛媛県": {
-        // 例: "松山市": { ... } をここに追加
-      },
-      "高知県": {
-        // 例: "高知市": { ... } をここに追加
-      },
-
-      // -----------------------------------------------------------------------
-      // 【九州・沖縄地方】
-      // -----------------------------------------------------------------------
-      "福岡県": {
-        // 例: "福岡市": { ... }, "北九州市": { ... } をここに追加
-      },
-      "佐賀県": {
-        // 例: "佐賀市": { ... } をここに追加
-      },
-      "長崎県": {
-        // 例: "長崎市": { ... } をここに追加
-      },
-      "熊本県": {
-        // 例: "熊本市": { ... } をここに追加
-      },
-      "大分県": {
-        // 例: "大分市": { ... } をここに追加
-      },
-      "宮崎県": {
-        // 例: "宮崎市": { ... } をここに追加
-      },
-      "鹿児島県": {
-        // 例: "鹿児島市": { ... } をここに追加
-      },
-      "沖縄県": {
-        // 例: "那覇市": { ... } をここに追加
-      }
+      "滋賀県": {}, "京都府": {}, "大阪府": {}, "兵庫県": {}, "奈良県": {}, "和歌山県": {},
+      "鳥取県": {}, "島根県": {}, "岡山県": {}, "広島県": {}, "山口県": {},
+      "徳島県": {}, "香川県": {}, "愛媛県": {}, "高知県": {},
+      "福岡県": {}, "佐賀県": {}, "長崎県": {}, "熊本県": {}, "大分県": {}, "宮崎県": {}, "鹿児島県": {}, "沖縄県": {}
     };
 
-    // デフォルト自治体設定（三重県四日市市）
     const DEFAULT_YOKKAICHI_CONFIG = NATIONAL_MUNICIPALITY_DB["三重県"]["四日市市"];
 
-    // データベース検索用ヘルパー関数
     function findMunicipalityInNationalDB(queryText) {
       if (!queryText) return null;
       const normalized = queryText.replace(/\s+/g, "");
@@ -1360,7 +1232,6 @@
     let activeMunicipality = JSON.parse(JSON.stringify(DEFAULT_YOKKAICHI_CONFIG));
     let videoStream = null;
 
-    // マップ関連状態 (Google Maps API & Leaflet フォールバック)
     let googleMap = null;
     let googleRoutePolyline = null;
     let googleInfoWindow = null;
@@ -1390,10 +1261,11 @@
     // 4. タブ切り替え・モーダル・全国47都道府県＆自治体登録ロジック
     // =========================================================================
     function switchTab(tabName) {
-      const tabs = ['camera', 'search', 'map', 'history'];
+      const tabs = ['camera', 'search', 'map', 'game', 'history'];
       tabs.forEach(t => {
         const view = document.getElementById(`view-${t}`);
         const btn = document.getElementById(`tab-${t}`);
+        if (!view || !btn) return;
         if (t === tabName) {
           view.classList.remove('hidden');
           btn.classList.remove('border-transparent', 'text-emerald-100');
@@ -1413,6 +1285,9 @@
       }
       if (tabName === 'map') {
         initOrUpdateMap();
+      }
+      if (tabName === 'game') {
+        initGameView();
       }
       if (tabName === 'history') {
         renderHistory();
@@ -1460,7 +1335,6 @@
       `;
     }
 
-    // 47都道府県プルダウンの初期化
     function initPrefectureSelector(defaultPref = "三重県", defaultMuni = "四日市市") {
       const prefSelect = document.getElementById('prefecture-select');
       if (!prefSelect) return;
@@ -1552,13 +1426,6 @@
       document.getElementById('address-input').value = val;
     }
 
-    function resetToYokkaichi() {
-      activeMunicipality = JSON.parse(JSON.stringify(DEFAULT_YOKKAICHI_CONFIG));
-      saveMunicipalityToStorage();
-      applyMunicipalityConfig();
-      closeMunicipalityModal();
-    }
-
     function detectAddressFromGPS() {
       const errEl = document.getElementById('muni-error');
       errEl.classList.add('hidden');
@@ -1606,7 +1473,6 @@
         return;
       }
 
-      // まず全国マスターDBに登録済みデータがあるかチェック！
       const matchedInDb = findMunicipalityInNationalDB(addressRaw);
       if (matchedInDb && addressRaw.length <= 12) {
         activeMunicipality = matchedInDb;
@@ -1693,9 +1559,7 @@
         }
       };
 
-      // Cloudflare Workers の /api/gemini エンドポイント経由で安全に呼び出し
       const apiUrl = "/api/gemini";
-
       let attempt = 0;
       const maxRetries = 2;
       const delays = [1000, 2000];
@@ -1709,7 +1573,7 @@
           });
 
           if (!response.ok) {
-            if (response.status === 403 || response.status === 400 || response.status === 401) {
+            if (response.status === 403 || response.status === 400 || response.status === 401 || response.status === 503) {
               throw new Error("API_AUTH_FALLBACK");
             }
             throw new Error(`API HTTP ${response.status}`);
@@ -1868,6 +1732,7 @@
       const titleEl = document.getElementById('header-app-title');
       const subtextEl = document.getElementById('camera-guide-subtext');
       const mapBadgeEl = document.getElementById('map-muni-badge');
+      const gameMuniEl = document.getElementById('game-muni-label');
 
       if (badgeEl) {
         badgeEl.textContent = activeMunicipality.isOfficialData
@@ -1883,12 +1748,13 @@
       if (mapBadgeEl) {
         mapBadgeEl.textContent = `${activeMunicipality.fullTitle}内`;
       }
+      if (gameMuniEl) {
+        gameMuniEl.textContent = activeMunicipality.fullTitle;
+      }
 
-      // 検索タブのカテゴリフィルターボタンを自治体の区分に合わせて再構築
       currentDictCategory = "ALL";
       renderCategoryFilterButtons();
 
-      // マップ出発地・施設リスト更新
       selectedFacilityId = (activeMunicipality.facilities?.[0]?.id) || "";
       currentOriginCoords = {
         lat: activeMunicipality.centerLat,
@@ -1918,6 +1784,11 @@
 
       initMapControls();
       filterDictionary();
+
+      // ゲーム画面が表示中の場合は自治体切り替えに合わせてスタート画面を再描画
+      if (!document.getElementById('view-game')?.classList.contains('hidden')) {
+        initGameView();
+      }
     }
 
     // =========================================================================
@@ -2103,7 +1974,6 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         }
       };
 
-      // Cloudflare Workers の /api/gemini エンドポイント経由で安全に呼び出し
       const apiUrl = "/api/gemini";
 
       try {
@@ -2630,12 +2500,9 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
 
     async function fetchRealRoadRoute(origin, dest) {
       try {
-        // Cloudflare Workers の /api/routes エンドポイント経由で経路検索
         const res = await fetch('/api/routes', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             origin: { lat: origin.lat, lng: origin.lng },
             destination: { lat: dest.lat, lng: dest.lng }
@@ -2847,7 +2714,830 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
     }
 
     // =========================================================================
-    // 9. 判定履歴管理（LocalStorage）
+    // 9. 子ども向け ごみ分別ゲーム（漢字ふりがなON/OFF・効果音・自治体連動）
+    // =========================================================================
+    let gameState = {
+      furiganaOn: true,
+      soundOn: true,
+      mode: "easy", // "easy" | "challenge" | "review"
+      questions: [],
+      currentIndex: 0,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      wrongQuestions: [],
+      answered: false,
+      lastIsCorrect: false,
+      selectedBoxId: "",
+      highScoreEasy: 0,
+      highScoreChallenge: 0
+    };
+
+    // 子ども向け分別ボックス定義（自治体に応じてラベルを自動調整）
+    function getGameBinBoxes() {
+      const muni = activeMunicipality.municipality || "";
+      const isKuwana = muni.includes("桑名");
+      const isYokkaichi = muni.includes("四日市");
+
+      return [
+        {
+          id: "burnable",
+          emoji: "🔥",
+          labelRuby: isYokkaichi
+            ? '<ruby>可燃<rt>かねん</rt></ruby>ごみ'
+            : '<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）',
+          subRuby: 'なまごみ・かみくず・ようふくなど',
+          bgClass: "bg-rose-500 hover:bg-rose-600 border-rose-700 text-white",
+          badgeClass: "bg-rose-600 text-white"
+        },
+        {
+          id: "pet",
+          emoji: "🥤",
+          labelRuby: isKuwana
+            ? '<ruby>資源物<rt>しげんぶつ</rt></ruby>（ペットボトル）'
+            : 'ペットボトル',
+          subRuby: 'キャップとラベルは はずそう！',
+          bgClass: "bg-sky-500 hover:bg-sky-600 border-sky-700 text-white",
+          badgeClass: "bg-sky-600 text-white"
+        },
+        {
+          id: "can_bottle",
+          emoji: "🥫",
+          labelRuby: isKuwana
+            ? '<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>缶<rt>かん</rt></ruby>・ビン）'
+            : '<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>飲料缶<rt>いんりょうかん</rt></ruby>・びん）',
+          subRuby: 'なかみを あらって だそう！',
+          bgClass: "bg-emerald-500 hover:bg-emerald-600 border-emerald-700 text-white",
+          badgeClass: "bg-emerald-600 text-white"
+        },
+        {
+          id: "paper_cloth",
+          emoji: "📰",
+          labelRuby: isKuwana
+            ? '<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>・<ruby>布類<rt>ぬのるい</rt></ruby>）'
+            : '<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>・<ruby>布<rt>ぬの</rt></ruby>）',
+          subRuby: '<ruby>新聞<rt>しんぶん</rt></ruby>・ダンボール・ぎゅうにゅうパック',
+          bgClass: "bg-amber-500 hover:bg-amber-600 border-amber-700 text-white",
+          badgeClass: "bg-amber-600 text-white"
+        },
+        {
+          id: "non_burnable",
+          emoji: "🔨",
+          labelRuby: isYokkaichi
+            ? '<ruby>破砕<rt>はさい</rt></ruby>ごみ・<ruby>金属類<rt>きんぞくるい</rt></ruby>'
+            : '<ruby>不燃<rt>ふねん</rt></ruby>ごみ（もえないごみ）',
+          subRuby: 'ガラス・おさら・かさ・フライパン',
+          bgClass: "bg-slate-600 hover:bg-slate-700 border-slate-800 text-white",
+          badgeClass: "bg-slate-700 text-white"
+        },
+        {
+          id: "battery_danger",
+          emoji: "🔋",
+          labelRuby: isKuwana
+            ? '<ruby>有害<rt>ゆうがい</rt></ruby>ごみ・<ruby>危険物<rt>きけんぶつ</rt></ruby>'
+            : '<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>乾電池<rt>かんでんち</rt></ruby>・スプレー<ruby>缶<rt>かん</rt></ruby>）',
+          subRuby: 'かんでんち・スプレーかん・けいこうかん',
+          bgClass: "bg-purple-600 hover:bg-purple-700 border-purple-800 text-white",
+          badgeClass: "bg-purple-600 text-white"
+        }
+      ];
+    }
+
+    // 子ども向けクイズ問題バンク（すべての漢字に <ruby> ふりがな付き）
+    const GAME_QUESTION_BANK = [
+      // --- かんたんコース向け基本問題 ---
+      {
+        id: "q_pet_tea",
+        level: "easy",
+        emoji: "🧃",
+        nameRuby: 'お<ruby>茶<rt>ちゃ</rt></ruby>の ペットボトル',
+        hintRuby: 'なかみを のみきって、キャップと ラベルを はずしたよ！',
+        correctBin: "pet",
+        options: ["pet", "burnable", "can_bottle", "non_burnable"],
+        explainRuby: 'お<ruby>茶<rt>ちゃ</rt></ruby>や ジュースの ペットボトルは、キャップと ラベルを はずして <ruby>軽<rt>かる</rt></ruby>く <ruby>水洗<rt>みずあら</rt></ruby>いしてから「ペットボトル」の <ruby>資源物<rt>しげんぶつ</rt></ruby>に だすよ！はずした キャップと ラベルは プラスチックごみ（または<ruby>可燃<rt>かねん</rt></ruby>ごみ）になるよ。'
+      },
+      {
+        id: "q_banana",
+        level: "easy",
+        emoji: "🍌",
+        nameRuby: 'バナナの かわ・<ruby>野菜<rt>やさい</rt></ruby>くず',
+        hintRuby: 'お<ruby>料理<rt>りょうり</rt></ruby>や おやつの あとに でた なまごみだよ！',
+        correctBin: "burnable",
+        options: ["burnable", "pet", "paper_cloth", "non_burnable"],
+        explainRuby: 'バナナの かわや <ruby>野菜<rt>やさい</rt></ruby>くずなどの「<ruby>生<rt>なま</rt></ruby>ごみ」は、<ruby>水分<rt>すいぶん</rt></ruby>を ぎゅっと しぼってから「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だそう！<ruby>水気<rt>みずけ</rt></ruby>を きると ごみが <ruby>軽<rt>かる</rt></ruby>くなって エコになるよ。'
+      },
+      {
+        id: "q_aluminum_can",
+        level: "easy",
+        emoji: "🥫",
+        nameRuby: 'ジュースの アルミ<ruby>缶<rt>かん</rt></ruby>',
+        hintRuby: 'なかみを ぜんぶ のんで、<ruby>水<rt>みず</rt></ruby>で ゆすいだよ！',
+        correctBin: "can_bottle",
+        options: ["can_bottle", "pet", "non_burnable", "burnable"],
+        explainRuby: '<ruby>飲<rt>の</rt></ruby>みものの アルミ<ruby>缶<rt>かん</rt></ruby>や スチール<ruby>缶<rt>かん</rt></ruby>は、<ruby>中<rt>なか</rt></ruby>を <ruby>軽<rt>かる</rt></ruby>く <ruby>水洗<rt>みずあら</rt></ruby>いして「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>缶<rt>かん</rt></ruby>・びん）」へ！リサイクルすると、また <ruby>新<rt>あたら</rt></ruby>しい アルミ<ruby>缶<rt>かん</rt></ruby>に <ruby>生<rt>う</rt></ruby>まれ<ruby>変<rt>か</rt></ruby>わるよ。'
+      },
+      {
+        id: "q_newspaper",
+        level: "easy",
+        emoji: "📰",
+        nameRuby: '<ruby>新聞紙<rt>しんぶんし</rt></ruby>・チラシ',
+        hintRuby: '<ruby>読<rt>よ</rt></ruby>みおわった <ruby>新聞<rt>しんぶん</rt></ruby>を ひもで しばったよ！',
+        correctBin: "paper_cloth",
+        options: ["paper_cloth", "burnable", "non_burnable", "pet"],
+        explainRuby: '<ruby>新聞紙<rt>しんぶんし</rt></ruby>や チラシは <ruby>燃<rt>も</rt></ruby>やしてしまうのではなく、ひもで <ruby>十文字<rt>じゅうもんじ</rt></ruby>に しばって「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」に だそう！<ruby>大切<rt>たいせつ</rt></ruby>な <ruby>木<rt>き</rt></ruby>を <ruby>守<rt>まも</rt></ruby>ることができるよ。'
+      },
+      {
+        id: "q_battery",
+        level: "easy",
+        emoji: "🔋",
+        nameRuby: '<ruby>使<rt>つか</rt></ruby>いおわった <ruby>乾電池<rt>かんでんち</rt></ruby>',
+        hintRuby: 'おもちゃや リモコンから とりだした <ruby>電池<rt>でんち</rt></ruby>だよ！',
+        correctBin: "battery_danger",
+        options: ["battery_danger", "non_burnable", "burnable", "can_bottle"],
+        explainRuby: '<ruby>乾電池<rt>かんでんち</rt></ruby>を <ruby>普通<rt>ふつう</rt></ruby>のごみに まぜると、ごみ<ruby>収集車<rt>しゅうしゅうしゃ</rt></ruby>の なかで <ruby>火事<rt>かじ</rt></ruby>になる <ruby>危険<rt>きけん</rt></ruby>があるよ！<ruby>必<rt>かなら</rt></ruby>ず「<ruby>乾電池<rt>かんでんち</rt></ruby>・<ruby>有害<rt>ゆうがい</rt></ruby>ごみ」として <ruby>分<rt>わ</rt></ruby>けて だそう。'
+      },
+      {
+        id: "q_cardboard",
+        level: "easy",
+        emoji: "📦",
+        nameRuby: 'ダンボール<ruby>箱<rt>ばこ</rt></ruby>',
+        hintRuby: 'たくはいびんで <ruby>届<rt>とど</rt></ruby>いた <ruby>箱<rt>ばこ</rt></ruby>を 平らに たたんだよ！',
+        correctBin: "paper_cloth",
+        options: ["paper_cloth", "burnable", "non_burnable", "pet"],
+        explainRuby: 'ダンボールは <ruby>平<rt>たい</rt></ruby>らに たたんで、ひもで しばって「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」に だすよ！ガムテープや <ruby>伝票<rt>でんぴょう</rt></ruby>は できるだけ はがしておこう。'
+      },
+      {
+        id: "q_glass_cup",
+        level: "easy",
+        emoji: "🥛",
+        nameRuby: 'ガラスの コップ',
+        hintRuby: '<ruby>飲<rt>の</rt></ruby>みもの用の <ruby>透明<rt>とうめい</rt></ruby>な ガラス製コップだよ！',
+        correctBin: "non_burnable",
+        options: ["non_burnable", "can_bottle", "pet", "burnable"],
+        explainRuby: 'ジャムや ジュースの「びん」は <ruby>資源物<rt>しげんぶつ</rt></ruby>だけど、ガラスの コップや お<ruby>皿<rt>さら</rt></ruby>は <ruby>溶<rt>と</rt></ruby>ける <ruby>温度<rt>おんど</rt></ruby>が ちがうので「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だすよ！'
+      },
+      {
+        id: "q_tissue",
+        level: "easy",
+        emoji: "🧻",
+        nameRuby: 'つかった ティッシュペーパー',
+        hintRuby: 'お<ruby>口<rt>くち</rt></ruby>や <ruby>机<rt>つくえ</rt></ruby>を ふいた あとの ティッシュだよ！',
+        correctBin: "burnable",
+        options: ["burnable", "paper_cloth", "non_burnable", "pet"],
+        explainRuby: 'よごれた ティッシュペーパーは リサイクルできないので「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！ティッシュの <ruby>外箱<rt>そとばこ</rt></ruby>（<ruby>紙<rt>かみ</rt></ruby>）は ビニールを はがせば <ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）になるよ。'
+      },
+      {
+        id: "q_jam_jar",
+        level: "easy",
+        emoji: "🫙",
+        nameRuby: 'ジャムの あきびん',
+        hintRuby: 'なかみを <ruby>食<rt>た</rt></ruby>べきって、<ruby>水<rt>みず</rt></ruby>で きれいに あらったよ！',
+        correctBin: "can_bottle",
+        options: ["can_bottle", "non_burnable", "pet", "burnable"],
+        explainRuby: '<ruby>食<rt>た</rt></ruby>べものや <ruby>飲<rt>の</rt></ruby>みものの ガラスびんは、フタを はずして <ruby>中<rt>なか</rt></ruby>を あらい「<ruby>資源物<rt>しげんぶつ</rt></ruby>（びん・<ruby>缶<rt>かん</rt></ruby>）」に だそう！'
+      },
+      {
+        id: "q_sneakers",
+        level: "easy",
+        emoji: "👟",
+        nameRuby: 'ふるくなった スニーカー（<ruby>運動靴<rt>うんどうぐつ</rt></ruby>）',
+        hintRuby: '<ruby>小<rt>ちい</rt></ruby>さくなって はけなくなった <ruby>靴<rt>くつ</rt></ruby>だよ！',
+        correctBin: "burnable",
+        options: ["burnable", "paper_cloth", "non_burnable", "can_bottle"],
+        explainRuby: '<ruby>靴<rt>くつ</rt></ruby>や 長ぐつは「<ruby>布<rt>ぬの</rt></ruby>・<ruby>衣類<rt>いるい</rt></ruby>」ではなく「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！（ピカピカ <ruby>光<rt>ひか</rt></ruby>る <ruby>靴<rt>くつ</rt></ruby>の ばあいは <ruby>電池<rt>でんち</rt></ruby>を とりはずしてね）'
+      },
+
+      // --- チャレンジコース向け応用・ひっかけ問題 ---
+      {
+        id: "q_spray_can",
+        level: "challenge",
+        emoji: "🧯",
+        nameRuby: '<ruby>使<rt>つか</rt></ruby>いきった スプレー<ruby>缶<rt>かん</rt></ruby>',
+        hintRuby: 'シューッと ガスを ぜんぶ <ruby>抜<rt>ぬ</rt></ruby>いて <ruby>空<rt>から</rt></ruby>っぽにしたよ！',
+        correctBin: "battery_danger",
+        options: ["battery_danger", "can_bottle", "non_burnable", "burnable"],
+        explainRuby: 'スプレー<ruby>缶<rt>かん</rt></ruby>や カセットボンベは、<ruby>飲<rt>の</rt></ruby>みものの <ruby>缶<rt>かん</rt></ruby>とは <ruby>別<rt>べつ</rt></ruby>にして「スプレー<ruby>缶<rt>かん</rt></ruby>・<ruby>危険物<rt>きけんぶつ</rt></ruby>」へ！<ruby>火<rt>ひ</rt></ruby>のけのない <ruby>外<rt>そと</rt></ruby>で <ruby>中身<rt>なかみ</rt></ruby>を <ruby>使<rt>つか</rt></ruby>いきろう（<ruby>穴<rt>あな</rt></ruby>あけは <ruby>不要<rt>ふよう</rt></ruby>・<ruby>禁止<rt>きんし</rt></ruby>の<ruby>自治体<rt>じちたい</rt></ruby>が<ruby>多<rt>おお</rt></ruby>いよ）。'
+      },
+      {
+        id: "q_milk_pack",
+        level: "challenge",
+        emoji: "🥛",
+        nameRuby: '<ruby>牛乳<rt>ぎゅうにゅう</rt></ruby>パック（<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>白<rt>しろ</rt></ruby>いもの）',
+        hintRuby: '<ruby>水<rt>みず</rt></ruby>で あらって <ruby>開<rt>ひら</rt></ruby>いて <ruby>乾<rt>かわ</rt></ruby>かしたよ！',
+        correctBin: "paper_cloth",
+        options: ["paper_cloth", "burnable", "pet", "non_burnable"],
+        explainRuby: '<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>白<rt>しろ</rt></ruby>い <ruby>飲料<rt>いんりょう</rt></ruby>パックは <ruby>上質<rt>じょうしつ</rt></ruby>な <ruby>紙<rt>かみ</rt></ruby>なので「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」へ！ただし、お<ruby>酒<rt>さけ</rt></ruby>や ジュースなど「<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>銀色<rt>ぎんいろ</rt></ruby>」のものは <ruby>可燃<rt>かねん</rt></ruby>ごみになるよ！'
+      },
+      {
+        id: "q_silver_pack",
+        level: "challenge",
+        emoji: "🧃",
+        nameRuby: '<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>銀色<rt>ぎんいろ</rt></ruby>の ジュースパック',
+        hintRuby: '<ruby>中<rt>なか</rt></ruby>を のぞくと アルミの <ruby>銀色<rt>ぎんいろ</rt></ruby>が はってあるよ！',
+        correctBin: "burnable",
+        options: ["burnable", "paper_cloth", "can_bottle", "non_burnable"],
+        explainRuby: '<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>銀色<rt>ぎんいろ</rt></ruby>の 紙パックは、アルミが くっついていて <ruby>紙<rt>かみ</rt></ruby>として リサイクルできないため「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！ひっかけ<ruby>問題<rt>もんだい</rt></ruby>だね！'
+      },
+      {
+        id: "q_broken_plate",
+        level: "challenge",
+        emoji: "🍽️",
+        nameRuby: '<ruby>割<rt>わ</rt></ruby>れてしまった せともののお<ruby>皿<rt>さら</rt></ruby>',
+        hintRuby: 'バラバラに <ruby>割<rt>わ</rt></ruby>れて とがっていて あぶないよ！',
+        correctBin: "non_burnable",
+        options: ["non_burnable", "burnable", "can_bottle", "paper_cloth"],
+        explainRuby: '<ruby>割<rt>わ</rt></ruby>れた お<ruby>皿<rt>さら</rt></ruby>や ガラスは「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」へ！収集する人が ケガを しないように、<ruby>厚紙<rt>あつがみ</rt></ruby>や <ruby>箱<rt>はこ</rt></ruby>に つつんで「ガラス<ruby>危険<rt>きけん</rt></ruby>・ワレモノ」と <ruby>書<rt>か</rt></ruby>こう！'
+      },
+      {
+        id: "q_frying_pan",
+        level: "challenge",
+        emoji: "🍳",
+        nameRuby: '<ruby>金属製<rt>きんぞくせい</rt></ruby>の フライパン',
+        hintRuby: 'コゲついて <ruby>使<rt>つか</rt></ruby>えなくなった フライパンだよ！',
+        correctBin: "non_burnable",
+        options: ["non_burnable", "burnable", "can_bottle", "battery_danger"],
+        explainRuby: 'フライパンや やかんは「<ruby>破砕<rt>はさい</rt></ruby>ごみ・<ruby>金属類<rt>きんぞくるい</rt></ruby>（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だすよ！<ruby>飲<rt>の</rt></ruby>みものの「<ruby>飲料缶<rt>いんりょうかん</rt></ruby>」とは <ruby>分<rt>わ</rt></ruby>けて だすのが ポイントだよ。'
+      },
+      {
+        id: "q_umbrella",
+        level: "challenge",
+        emoji: "☂️",
+        nameRuby: '<ruby>骨<rt>ほね</rt></ruby>が <ruby>折<rt>お</rt></ruby>れた ビニール<ruby>傘<rt>かさ</rt></ruby>',
+        hintRuby: '<ruby>強<rt>つよ</rt></ruby>い <ruby>風<rt>かぜ</rt></ruby>で <ruby>骨<rt>ほね</rt></ruby>が まがってしまった <ruby>傘<rt>かさ</rt></ruby>だよ！',
+        correctBin: "non_burnable",
+        options: ["non_burnable", "burnable", "pet", "paper_cloth"],
+        explainRuby: '<ruby>傘<rt>かさ</rt></ruby>は <ruby>金属<rt>きんぞく</rt></ruby>や グラスファイバーの <ruby>骨<rt>ほね</rt></ruby>があるため「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だすよ！（<ruby>桑名市<rt>くわなし</rt></ruby>のように <ruby>布<rt>ぬの</rt></ruby>を はずして <ruby>可燃<rt>かねん</rt></ruby>ごみへ <ruby>分<rt>わ</rt></ruby>けるルールもあるよ）'
+      },
+      {
+        id: "q_kitchen_knife",
+        level: "challenge",
+        emoji: "🔪",
+        nameRuby: '<ruby>使<rt>つか</rt></ruby>わなくなった <ruby>包丁<rt>ほうちょう</rt></ruby>（はもの）',
+        hintRuby: '<ruby>刃<rt>は</rt></ruby>が するどいので そのまま だすと とても <ruby>危険<rt>きけん</rt></ruby>！',
+        correctBin: "non_burnable",
+        options: ["non_burnable", "burnable", "battery_danger", "can_bottle"],
+        explainRuby: '<ruby>包丁<rt>ほうちょう</rt></ruby>や ハサミは「<ruby>金属類<rt>きんぞくるい</rt></ruby>・<ruby>不燃<rt>ふねん</rt></ruby>ごみ」へ！<ruby>刃<rt>は</rt></ruby>の <ruby>部分<rt>ぶぶん</rt></ruby>を <ruby>厚紙<rt>あつがみ</rt></ruby>や ダンボールで しっかり つつみ、「<ruby>刃物危険<rt>はものきけん</rt></ruby>」と <ruby>書<rt>か</rt></ruby>いて だそう！'
+      },
+      {
+        id: "q_plush_toy_small",
+        level: "challenge",
+        emoji: "🧸",
+        nameRuby: '<ruby>小<rt>ちい</rt></ruby>さな ぬいぐるみ（30cm）',
+        hintRuby: 'おおきさは 50cmより <ruby>小<rt>ちい</rt></ruby>さくて、<ruby>電池<rt>でんち</rt></ruby>は <ruby>入<rt>はい</rt></ruby>っていないよ！',
+        correctBin: "burnable",
+        options: ["burnable", "paper_cloth", "non_burnable", "pet"],
+        explainRuby: 'ぬいぐるみは「<ruby>布<rt>ぬの</rt></ruby>・<ruby>衣類<rt>いるい</rt></ruby>」ではなく「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」だよ！<ruby>四日市市<rt>よっかいちし</rt></ruby>などでは 50cmを こえる <ruby>大<rt>おお</rt></ruby>きな ぬいぐるみは「<ruby>破砕<rt>はさい</rt></ruby>ごみ」になるよ！'
+      },
+      {
+        id: "q_dirty_pizza_box",
+        level: "challenge",
+        emoji: "🍕",
+        nameRuby: '<ruby>油<rt>あぶら</rt></ruby>や チーズが べっとりついた ピザの<ruby>箱<rt>ばこ</rt></ruby>',
+        hintRuby: 'ダンボールだけど、<ruby>食<rt>た</rt></ruby>べものの <ruby>油<rt>あぶら</rt></ruby>で よごれているよ！',
+        correctBin: "burnable",
+        options: ["burnable", "paper_cloth", "non_burnable", "pet"],
+        explainRuby: '<ruby>油<rt>あぶら</rt></ruby>や <ruby>食<rt>た</rt></ruby>べもので よごれた <ruby>紙<rt>かみ</rt></ruby>・ダンボールは リサイクルの じゃまになるため「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！きれいな <ruby>部分<rt>ぶぶん</rt></ruby>だけ ちぎって <ruby>資源<rt>しげん</rt></ruby>にするのも いいね！'
+      },
+      {
+        id: "q_shampoo_bottle",
+        level: "challenge",
+        emoji: "🧴",
+        nameRuby: 'シャンプーの プラスチックボトル',
+        hintRuby: 'ペットボトルではなく、お<ruby>風呂場<rt>ふろば</rt></ruby>で つかう ボトルだよ！',
+        correctBin: "burnable",
+        options: ["burnable", "pet", "can_bottle", "non_burnable"],
+        explainRuby: 'シャンプーや <ruby>洗剤<rt>せんざい</rt></ruby>の ボトルは「ペットボトル」ではないよ！<ruby>四日市市<rt>よっかいちし</rt></ruby>では「<ruby>可燃<rt>かねん</rt></ruby>ごみ」、プラマーク回収がある<ruby>自治体<rt>じちたい</rt></ruby>（<ruby>桑名市<rt>くわなし</rt></ruby>など）では「プラスチック<ruby>製容器包装<rt>せいようきほうそう</rt></ruby>」に だそう！'
+      }
+    ];
+
+    // Web Audio API 効果音ジェネレーター
+    function playGameSound(type) {
+      if (!gameState.soundOn) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        if (type === "click") {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(660, now);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === "correct") {
+          // ピンポーン♪
+          [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            gain.gain.setValueAtTime(0.18, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.25);
+          });
+        } else if (type === "wrong") {
+          // ブブー
+          [220, 196].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(freq, now + i * 0.14);
+            gain.gain.setValueAtTime(0.12, now + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.14);
+            osc.stop(now + i * 0.14 + 0.18);
+          });
+        } else if (type === "fanfare") {
+          const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now + i * 0.11);
+            gain.gain.setValueAtTime(0.18, now + i * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.3);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.11);
+            osc.stop(now + i * 0.11 + 0.3);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function loadGamePreferences() {
+      try {
+        const saved = localStorage.getItem('gomi_game_prefs_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed.furiganaOn === 'boolean') gameState.furiganaOn = parsed.furiganaOn;
+          if (typeof parsed.soundOn === 'boolean') gameState.soundOn = parsed.soundOn;
+          if (typeof parsed.highScoreEasy === 'number') gameState.highScoreEasy = parsed.highScoreEasy;
+          if (typeof parsed.highScoreChallenge === 'number') gameState.highScoreChallenge = parsed.highScoreChallenge;
+        }
+      } catch (e) {}
+      applyFuriganaState();
+      applySoundButtonState();
+    }
+
+    function saveGamePreferences() {
+      try {
+        localStorage.setItem('gomi_game_prefs_v1', JSON.stringify({
+          furiganaOn: gameState.furiganaOn,
+          soundOn: gameState.soundOn,
+          highScoreEasy: gameState.highScoreEasy,
+          highScoreChallenge: gameState.highScoreChallenge
+        }));
+      } catch (e) {}
+    }
+
+    // 漢字ふりがな ON / OFF 切り替えボタン処理
+    function toggleGameFurigana() {
+      gameState.furiganaOn = !gameState.furiganaOn;
+      playGameSound("click");
+      applyFuriganaState();
+      saveGamePreferences();
+    }
+
+    function applyFuriganaState() {
+      const root = document.getElementById('game-furigana-root');
+      const btn = document.getElementById('toggle-furigana-btn');
+      const label = document.getElementById('furigana-btn-label');
+      if (!root || !btn || !label) return;
+
+      if (gameState.furiganaOn) {
+        root.classList.remove('furigana-off');
+        root.classList.add('furigana-on');
+        btn.className = "bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5 border-2 border-emerald-700";
+        btn.setAttribute('aria-pressed', 'true');
+        label.textContent = "ふりがな：ON";
+      } else {
+        root.classList.remove('furigana-on');
+        root.classList.add('furigana-off');
+        btn.className = "bg-slate-600 hover:bg-slate-700 active:scale-95 text-white font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5 border-2 border-slate-700";
+        btn.setAttribute('aria-pressed', 'false');
+        label.textContent = "ふりがな：OFF";
+      }
+    }
+
+    function toggleGameSound() {
+      gameState.soundOn = !gameState.soundOn;
+      if (gameState.soundOn) playGameSound("click");
+      applySoundButtonState();
+      saveGamePreferences();
+    }
+
+    function applySoundButtonState() {
+      const icon = document.getElementById('game-sound-icon');
+      const label = document.getElementById('game-sound-label');
+      if (!icon || !label) return;
+      if (gameState.soundOn) {
+        icon.className = "fa-solid fa-volume-high text-amber-500";
+        label.textContent = "おとON";
+      } else {
+        icon.className = "fa-solid fa-volume-xmark text-slate-400";
+        label.textContent = "おとOFF";
+      }
+    }
+
+    function initGameView() {
+      const muniLabel = document.getElementById('game-muni-label');
+      if (muniLabel) muniLabel.textContent = activeMunicipality.fullTitle;
+      applyFuriganaState();
+      renderGameStartScreen();
+    }
+
+    function renderGameStartScreen() {
+      const container = document.getElementById('game-stage-container');
+      if (!container) return;
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-md border-2 border-emerald-200 p-5 sm:p-7 text-center space-y-5 animate-pop-in">
+          <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-emerald-100 to-teal-100 border-4 border-emerald-300 text-4xl shadow-inner animate-float">
+            ♻️
+          </div>
+
+          <div class="space-y-2">
+            <h3 class="text-xl sm:text-2xl font-black text-slate-900">
+              ごみを <ruby>正<rt>ただ</rt></ruby>しい <ruby>箱<rt>はこ</rt></ruby>に <ruby>分<rt>わ</rt></ruby>けよう！
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+              でてくる ごみの <ruby>絵<rt>え</rt></ruby>を <ruby>見<rt>み</rt></ruby>て、どの <ruby>分別<rt>ぶんべつ</rt></ruby>ボックスに <ruby>入<rt>い</rt></ruby>れるか 4つの ボタンから えらんでね！<br>
+              <span class="text-emerald-700 font-bold">※ <ruby>右上<rt>みぎうえ</rt></ruby>の ボタンで <ruby>漢字<rt>かんじ</rt></ruby>の ふりがなを ON / OFF できるよ！</span>
+            </p>
+          </div>
+
+          <!-- コース選択カード -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
+            <button onclick="startGame('easy')" class="group bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border-2 border-emerald-400 rounded-2xl p-4 transition shadow-sm hover:shadow-md active:scale-[0.98] flex flex-col justify-between space-y-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="bg-emerald-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">おすすめ！</span>
+                  <span class="text-xs font-bold text-emerald-800"><ruby>全<rt>ぜん</rt></ruby>8<ruby>問<rt>もん</rt></ruby></span>
+                </div>
+                <h4 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
+                  <span>🌟 かんたんコース</span>
+                </h4>
+                <p class="text-xs text-slate-600">
+                  ペットボトルや あき<ruby>缶<rt>かん</rt></ruby>、<ruby>新聞紙<rt>しんぶんし</rt></ruby>など、<ruby>毎日<rt>まいにち</rt></ruby>でる <ruby>基本<rt>きほん</rt></ruby>のごみに チャレンジしよう！
+                </p>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-emerald-200/80 text-xs font-black text-emerald-700">
+                <span>さいこう：<span class="text-sm">${gameState.highScoreEasy}</span> <ruby>点<rt>てん</rt></ruby></span>
+                <span class="bg-emerald-600 text-white px-3 py-1 rounded-lg group-hover:translate-x-0.5 transition">あそぶ ▶</span>
+              </div>
+            </button>
+
+            <button onclick="startGame('challenge')" class="group bg-gradient-to-br from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border-2 border-amber-400 rounded-2xl p-4 transition shadow-sm hover:shadow-md active:scale-[0.98] flex flex-col justify-between space-y-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="bg-amber-500 text-slate-900 text-xs font-black px-2.5 py-0.5 rounded-full">ものしり<ruby>博士<rt>はかせ</rt></ruby></span>
+                  <span class="text-xs font-bold text-amber-800"><ruby>全<rt>ぜん</rt></ruby>10<ruby>問<rt>もん</rt></ruby></span>
+                </div>
+                <h4 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
+                  <span>🔥 チャレンジコース</span>
+                </h4>
+                <p class="text-xs text-slate-600">
+                  スプレー<ruby>缶<rt>かん</rt></ruby>や <ruby>割<rt>わ</rt></ruby>れたお<ruby>皿<rt>さら</rt></ruby>、ひっかけ<ruby>問題<rt>もんだい</rt></ruby>など、<ruby>分別<rt>ぶんべつ</rt></ruby>マスターを めざす <ruby>上級<rt>じょうきゅう</rt></ruby>コース！
+                </p>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-amber-200/80 text-xs font-black text-amber-800">
+                <span>さいこう：<span class="text-sm">${gameState.highScoreChallenge}</span> <ruby>点<rt>てん</rt></ruby></span>
+                <span class="bg-amber-500 text-slate-900 px-3 py-1 rounded-lg group-hover:translate-x-0.5 transition">ちょうせん ▶</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startGame(mode, customQuestions = null) {
+      playGameSound("click");
+      gameState.mode = mode;
+      gameState.currentIndex = 0;
+      gameState.score = 0;
+      gameState.combo = 0;
+      gameState.maxCombo = 0;
+      gameState.wrongQuestions = [];
+      gameState.answered = false;
+
+      if (customQuestions && customQuestions.length > 0) {
+        gameState.questions = shuffleArray(customQuestions);
+      } else if (mode === "easy") {
+        const easyPool = GAME_QUESTION_BANK.filter(q => q.level === "easy");
+        gameState.questions = shuffleArray(easyPool).slice(0, 8);
+      } else {
+        const challengePool = GAME_QUESTION_BANK.filter(q => q.level === "challenge");
+        const easyExtra = shuffleArray(GAME_QUESTION_BANK.filter(q => q.level === "easy")).slice(0, 2);
+        gameState.questions = shuffleArray([...challengePool, ...easyExtra]).slice(0, 10);
+      }
+
+      renderGameQuestion();
+    }
+
+    function renderGameQuestion() {
+      const container = document.getElementById('game-stage-container');
+      if (!container) return;
+
+      const q = gameState.questions[gameState.currentIndex];
+      if (!q) {
+        renderGameResult();
+        return;
+      }
+
+      const total = gameState.questions.length;
+      const currentNum = gameState.currentIndex + 1;
+      const progressPercent = Math.round(((currentNum - 1) / total) * 100);
+      const bins = getGameBinBoxes();
+      const optionBins = q.options.map(optId => bins.find(b => b.id === optId)).filter(Boolean);
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-md border-2 border-slate-200 overflow-hidden animate-pop-in">
+          <!-- 上部ステータスバー -->
+          <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="bg-amber-400 text-slate-900 font-black text-xs sm:text-sm px-3 py-1 rounded-full">
+                <ruby>第<rt>だい</rt></ruby>${currentNum}<ruby>問<rt>もん</rt></ruby> / ${total}<ruby>問<rt>もん</rt></ruby>
+              </span>
+              ${gameState.combo >= 2 ? `
+                <span class="bg-rose-500 text-white font-black text-xs px-2.5 py-1 rounded-full animate-bounce">
+                  🔥 ${gameState.combo}<ruby>連続<rt>れんぞく</rt></ruby><ruby>正解<rt>せいかい</rt></ruby>！
+                </span>
+              ` : ''}
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-xs sm:text-sm font-black text-amber-300">
+                <ruby>得点<rt>とくてん</rt></ruby>：${gameState.score}<ruby>点<rt>てん</rt></ruby>
+              </span>
+              <button onclick="renderGameStartScreen()" class="text-xs text-slate-300 hover:text-white underline">
+                やめる
+              </button>
+            </div>
+          </div>
+
+          <!-- 進捗ゲージ -->
+          <div class="w-full h-2 bg-slate-200">
+            <div class="h-full bg-emerald-500 transition-all duration-300" style="width: ${progressPercent}%"></div>
+          </div>
+
+          <!-- 問題アイテムカード -->
+          <div class="p-5 sm:p-6 text-center space-y-3 bg-gradient-to-b from-sky-50/70 to-white">
+            <p class="text-xs sm:text-sm font-bold text-slate-500">
+              この ごみは どの <ruby>箱<rt>はこ</rt></ruby>に <ruby>分<rt>わ</rt></ruby>けるかな？
+            </p>
+
+            <div class="w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-3xl bg-white border-4 border-amber-200 shadow-md flex items-center justify-center text-6xl sm:text-7xl animate-float">
+              ${q.emoji}
+            </div>
+
+            <div class="space-y-1.5 pt-1">
+              <h3 class="text-xl sm:text-2xl font-black text-slate-900">
+                ${q.nameRuby}
+              </h3>
+              <p class="inline-block bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl">
+                💡 ヒント：${q.hintRuby}
+              </p>
+            </div>
+          </div>
+
+          <!-- 4択分別ボックスボタン -->
+          <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-200 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${optionBins.map(bin => {
+                let btnStateClass = bin.bgClass;
+                let statusIcon = "";
+                if (gameState.answered) {
+                  if (bin.id === q.correctBin) {
+                    btnStateClass = "bg-emerald-600 border-emerald-800 text-white ring-4 ring-emerald-300 scale-[1.02]";
+                    statusIcon = `<span class="bg-white text-emerald-700 font-black text-xs px-2 py-0.5 rounded-full">⭕ せいかい</span>`;
+                  } else if (bin.id === gameState.selectedBoxId) {
+                    btnStateClass = "bg-rose-700 border-rose-900 text-white opacity-90";
+                    statusIcon = `<span class="bg-white text-rose-700 font-black text-xs px-2 py-0.5 rounded-full">❌ えらんだ箱</span>`;
+                  } else {
+                    btnStateClass = "bg-slate-300 border-slate-400 text-slate-600 opacity-60";
+                  }
+                }
+                return `
+                  <button
+                    onclick="submitGameAnswer('${bin.id}')"
+                    ${gameState.answered ? 'disabled' : ''}
+                    class="${btnStateClass} border-b-4 rounded-2xl p-3.5 sm:p-4 text-left transition active:translate-y-0.5 shadow-sm flex items-center gap-3">
+                    <span class="text-3xl sm:text-4xl shrink-0 bg-white/20 w-12 h-12 rounded-xl flex items-center justify-center">
+                      ${bin.emoji}
+                    </span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center justify-between gap-1 flex-wrap">
+                        <span class="font-black text-sm sm:text-base leading-snug">${bin.labelRuby}</span>
+                        ${statusIcon}
+                      </div>
+                      <p class="text-[11px] opacity-90 mt-0.5">${bin.subRuby}</p>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- 回答後の解説＆次へボタン -->
+            ${gameState.answered ? renderGameFeedbackBox(q, bins) : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGameFeedbackBox(q, bins) {
+      const correctBinObj = bins.find(b => b.id === q.correctBin);
+      const isLast = gameState.currentIndex >= gameState.questions.length - 1;
+
+      return `
+        <div class="mt-4 rounded-2xl p-4 sm:p-5 border-2 ${gameState.lastIsCorrect ? 'bg-emerald-50 border-emerald-400' : 'bg-rose-50 border-rose-400'} space-y-3 animate-pop-in">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="text-2xl sm:text-3xl">${gameState.lastIsCorrect ? '🎉' : '💦'}</span>
+              <div>
+                <h4 class="text-base sm:text-lg font-black ${gameState.lastIsCorrect ? 'text-emerald-800' : 'text-rose-800'}">
+                  ${gameState.lastIsCorrect
+                    ? 'だいせいかい！やったね！'
+                    : `おしい！せいかいは「${correctBinObj ? correctBinObj.labelRuby : ''}」だよ！`}
+                </h4>
+              </div>
+            </div>
+            ${gameState.lastIsCorrect ? `
+              <span class="bg-amber-400 text-slate-900 font-black text-xs px-3 py-1 rounded-full shadow-sm">
+                +${100 + Math.max(0, (gameState.combo - 1) * 20)} <ruby>点<rt>てん</rt></ruby>ゲット！
+              </span>
+            ` : ''}
+          </div>
+
+          <div class="bg-white rounded-xl p-3.5 border ${gameState.lastIsCorrect ? 'border-emerald-200' : 'border-rose-200'} text-xs sm:text-sm text-slate-800">
+            <p class="font-black text-emerald-700 mb-1 flex items-center gap-1">
+              <i class="fa-solid fa-lightbulb text-amber-500"></i>
+              <span>なるほど！<ruby>分別<rt>ぶんべつ</rt></ruby>メモ</span>
+            </p>
+            <p>${q.explainRuby}</p>
+          </div>
+
+          <button onclick="nextGameQuestion()" class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-black py-3.5 px-5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm sm:text-base">
+            <span>${isLast ? '🏆 けっか はっぴょうを みる！' : 'つぎの もんだいへ ▶'}</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function submitGameAnswer(selectedBinId) {
+      if (gameState.answered) return;
+      const q = gameState.questions[gameState.currentIndex];
+      if (!q) return;
+
+      gameState.answered = true;
+      gameState.selectedBoxId = selectedBinId;
+      const isCorrect = selectedBinId === q.correctBin;
+      gameState.lastIsCorrect = isCorrect;
+
+      if (isCorrect) {
+        playGameSound("correct");
+        gameState.combo += 1;
+        if (gameState.combo > gameState.maxCombo) {
+          gameState.maxCombo = gameState.combo;
+        }
+        const bonus = (gameState.combo - 1) * 20;
+        gameState.score += (100 + bonus);
+      } else {
+        playGameSound("wrong");
+        gameState.combo = 0;
+        gameState.wrongQuestions.push(q);
+      }
+
+      renderGameQuestion();
+    }
+
+    function nextGameQuestion() {
+      playGameSound("click");
+      gameState.currentIndex += 1;
+      gameState.answered = false;
+      gameState.selectedBoxId = "";
+
+      if (gameState.currentIndex >= gameState.questions.length) {
+        renderGameResult();
+      } else {
+        renderGameQuestion();
+      }
+    }
+
+    function renderGameResult() {
+      playGameSound("fanfare");
+      const container = document.getElementById('game-stage-container');
+      if (!container) return;
+
+      const total = gameState.questions.length;
+      const correctCount = total - gameState.wrongQuestions.length;
+      const accuracy = Math.round((correctCount / total) * 100);
+
+      // ハイスコア更新
+      if (gameState.mode === "easy" && gameState.score > gameState.highScoreEasy) {
+        gameState.highScoreEasy = gameState.score;
+        saveGamePreferences();
+      } else if (gameState.mode === "challenge" && gameState.score > gameState.highScoreChallenge) {
+        gameState.highScoreChallenge = gameState.score;
+        saveGamePreferences();
+      }
+
+      let rankEmoji = "🌱";
+      let rankTitleRuby = '<ruby>分別<rt>ぶんべつ</rt></ruby>チャレンジャー';
+      let rankMessageRuby = 'よく がんばったね！まちがえた <ruby>問題<rt>もんだい</rt></ruby>を ふくしゅうして、もっと <ruby>詳<rt>くわ</rt></ruby>しくなろう！';
+
+      if (accuracy === 100) {
+        rankEmoji = "👑";
+        rankTitleRuby = '<ruby>伝説<rt>でんせつ</rt></ruby>の ごみ<ruby>分別<rt>ぶんべつ</rt></ruby>マスター！';
+        rankMessageRuby = '<ruby>全問正解<rt>ぜんもんせいかい</rt></ruby>おめでとう！きみは もう <ruby>地球<rt>ちきゅう</rt></ruby>を まもる <ruby>完璧<rt>かんぺき</rt></ruby>な エコ<ruby>博士<rt>はかせ</rt></ruby>だ！';
+      } else if (accuracy >= 70) {
+        rankEmoji = "🌟";
+        rankTitleRuby = '<ruby>地球<rt>ちきゅう</rt></ruby>を まもる エコヒーロー！';
+        rankMessageRuby = 'すごい！たくさんの ごみを <ruby>正<rt>ただ</rt></ruby>しく <ruby>分<rt>わ</rt></ruby>けられたね！おうちでも やってみよう！';
+      }
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-lg border-2 border-amber-300 p-5 sm:p-7 text-center space-y-5 animate-pop-in">
+          <div class="space-y-1">
+            <span class="inline-block bg-amber-400 text-slate-900 font-black text-xs px-3 py-1 rounded-full">
+              🎊 けっか はっぴょう 🎊
+            </span>
+            <div class="text-6xl py-2 animate-float">${rankEmoji}</div>
+            <h3 class="text-xl sm:text-2xl font-black text-slate-900">
+              ${rankTitleRuby}
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+              ${rankMessageRuby}
+            </p>
+          </div>
+
+          <!-- スコアパネル -->
+          <div class="grid grid-cols-3 gap-2.5 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div>
+              <p class="text-[11px] font-bold text-slate-500"><ruby>合計得点<rt>ごうけいとくてん</rt></ruby></p>
+              <p class="text-xl sm:text-2xl font-black text-emerald-600 mt-0.5">${gameState.score}<span class="text-xs"><ruby>点<rt>てん</rt></ruby></span></p>
+            </div>
+            <div class="border-x border-slate-200">
+              <p class="text-[11px] font-bold text-slate-500"><ruby>正解数<rt>せいかいすう</rt></ruby></p>
+              <p class="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">${correctCount}<span class="text-xs"> / ${total}<ruby>問<rt>もん</rt></ruby></span></p>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold text-slate-500"><ruby>最大<rt>さいだい</rt></ruby>コンボ</p>
+              <p class="text-xl sm:text-2xl font-black text-amber-500 mt-0.5">${gameState.maxCombo}<span class="text-xs"><ruby>連続<rt>れんぞく</rt></ruby></span></p>
+            </div>
+          </div>
+
+          <!-- アクションボタン群 -->
+          <div class="space-y-2.5 pt-1">
+            ${gameState.wrongQuestions.length > 0 ? `
+              <button onclick="retryWrongQuestions()" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-900 font-black py-3.5 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-2 text-sm sm:text-base">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>まちがえた ${gameState.wrongQuestions.length}<ruby>問<rt>もん</rt></ruby>だけ ふくしゅうする！</span>
+              </button>
+            ` : ''}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button onclick="startGame('${gameState.mode === 'review' ? 'easy' : gameState.mode}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black py-3.5 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                <i class="fa-solid fa-play"></i>
+                <span>もういちど あそぶ</span>
+              </button>
+              <button onclick="renderGameStartScreen()" class="bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-800 font-black py-3.5 px-4 rounded-2xl border border-slate-300 transition flex items-center justify-center gap-2 text-sm">
+                <i class="fa-solid fa-list"></i>
+                <span>コースを えらぶ</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function retryWrongQuestions() {
+      const wrongs = [...gameState.wrongQuestions];
+      if (wrongs.length === 0) return;
+      startGame("review", wrongs);
+    }
+
+    // =========================================================================
+    // 10. 判定履歴管理（LocalStorage）
     // =========================================================================
     function loadHistory() {
       try {
@@ -2923,7 +3613,7 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
     }
 
     // =========================================================================
-    // 10. ユーティリティ関数＆初期化
+    // 11. ユーティリティ関数＆初期化
     // =========================================================================
     function showError(msg) {
       const box = document.getElementById('error-box');
@@ -2948,8 +3638,10 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
     window.onload = function() {
       loadMunicipalityFromStorage();
       loadHistory();
+      loadGamePreferences();
       initDictionaryUI();
       applyMunicipalityConfig();
+      initGameView();
     };
   </script>
 </body>
