@@ -412,7 +412,7 @@
                 <span id="game-muni-label">三重県四日市市</span>のルールでチャレンジ！
               </p>
               <h2 class="text-base sm:text-lg font-black text-slate-900">
-                <ruby>楽<rt>たの</rt></ruby>しく<ruby>学<rt>まな</rt></ruby>ぼう！ごみ<ruby>分別<rt>ぶんべつ</rt></ruby>クイズ
+                10<ruby>問<rt>もん</rt></ruby>チャレンジ！ごみ<ruby>分別<rt>ぶんべつ</rt></ruby>ゲーム
               </h2>
             </div>
           </div>
@@ -3234,6 +3234,7 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       renderGameStartScreen();
     }
 
+    // 小学校中学年（3・4年生）にも一目でルールが伝わるスタート画面
     function renderGameStartScreen() {
       const container = document.getElementById('game-stage-container');
       if (!container) return;
@@ -3245,14 +3246,46 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
           </div>
 
           <div class="space-y-2">
+            <span class="inline-block bg-emerald-100 text-emerald-800 font-black text-xs px-3 py-1 rounded-full">
+              <ruby>小学生<rt>しょうがくせい</rt></ruby>から <ruby>大人<rt>おとな</rt></ruby>まで ちょうせんできる！
+            </span>
             <h3 class="text-xl sm:text-2xl font-black text-slate-900">
-              10<ruby>問<rt>もん</rt></ruby><ruby>連続<rt>れんぞく</rt></ruby>！ごみを <ruby>正<rt>ただ</rt></ruby>しい <ruby>箱<rt>はこ</rt></ruby>に <ruby>分<rt>わ</rt></ruby>けよう！
+              10<ruby>問<rt>もん</rt></ruby><ruby>連続<rt>れんぞく</rt></ruby>！ごみ<ruby>分別<rt>ぶんべつ</rt></ruby>マスターをめざそう！
             </h3>
             <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-              10<ruby>問<rt>もん</rt></ruby> テンポよく <ruby>連続<rt>れんぞく</rt></ruby>で <ruby>問題<rt>もんだい</rt></ruby>が でてくるよ！<br>
-              まちがえた <ruby>問題<rt>もんだい</rt></ruby>や くわしい <ruby>捨<rt>す</rt></ruby>てかたは、<ruby>最後<rt>さいご</rt></ruby>の リザルト<ruby>画面<rt>がめん</rt></ruby>で まとめて <ruby>確認<rt>かくにん</rt></ruby>できるよ！<br>
+              でてくる ごみを みて、4つの <ruby>箱<rt>はこ</rt></ruby>から <ruby>正<rt>ただ</rt></ruby>しい <ruby>分別<rt>ぶんべつ</rt></ruby>を えらぶゲームだよ！<br>
               <span class="text-emerald-700 font-bold">※ <ruby>右上<rt>みぎうえ</rt></ruby>の ボタンで <ruby>漢字<rt>かんじ</rt></ruby>の ふりがなを ON / OFF できるよ！</span>
             </p>
+          </div>
+
+          <!-- 小学校中学年にもわかりやすい 3ステップのあそびかた -->
+          <div class="bg-sky-50/80 border-2 border-sky-200 rounded-2xl p-3.5 sm:p-4 text-left space-y-2.5">
+            <p class="text-xs sm:text-sm font-black text-sky-900 flex items-center gap-1.5">
+              <span>📖 あそびかた（3つのポイント）</span>
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <div class="bg-white rounded-xl p-2.5 border border-sky-200 flex sm:flex-col items-center sm:text-center gap-2.5 sm:gap-1">
+                <span class="text-2xl shrink-0">1️⃣</span>
+                <div>
+                  <p class="font-black text-slate-900">10<ruby>問<rt>もん</rt></ruby> れんぞく<ruby>出題<rt>しゅつだい</rt></ruby>！</p>
+                  <p class="text-[11px] text-slate-600 mt-0.5">テンポよく つぎつぎ <ruby>問題<rt>もんだい</rt></ruby>が でてくるよ</p>
+                </div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-sky-200 flex sm:flex-col items-center sm:text-center gap-2.5 sm:gap-1">
+                <span class="text-2xl shrink-0">2️⃣</span>
+                <div>
+                  <p class="font-black text-slate-900">その<ruby>場<rt>ば</rt></ruby>では ⭕❌だけ！</p>
+                  <p class="text-[11px] text-slate-600 mt-0.5"><ruby>答<rt>こた</rt></ruby>えたら すぐに つぎの <ruby>問題<rt>もんだい</rt></ruby>へ すすむよ</p>
+                </div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-sky-200 flex sm:flex-col items-center sm:text-center gap-2.5 sm:gap-1">
+                <span class="text-2xl shrink-0">3️⃣</span>
+                <div>
+                  <p class="font-black text-slate-900"><ruby>最後<rt>さいご</rt></ruby>に くわしく <ruby>復習<rt>ふくしゅう</rt></ruby>！</p>
+                  <p class="text-[11px] text-slate-600 mt-0.5">リザルト<ruby>画面<rt>がめん</rt></ruby>で まちがえた<ruby>問題<rt>もんだい</rt></ruby>と <ruby>捨<rt>す</rt></ruby>てかたが わかるよ</p>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- コース選択カード（どちらも全10問連続） -->
@@ -3320,15 +3353,22 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       gameState.isTransitioning = false;
       gameState.feedbackBanner = null;
 
+      let selectedList = [];
       if (customQuestions && customQuestions.length > 0) {
-        gameState.questions = shuffleArray(customQuestions);
+        selectedList = shuffleArray(customQuestions);
       } else if (mode === "easy") {
         const easyPool = GAME_QUESTION_BANK.filter(q => q.level === "easy");
-        gameState.questions = shuffleArray(easyPool).slice(0, 10);
+        selectedList = shuffleArray(easyPool).slice(0, 10);
       } else {
         const challengePool = GAME_QUESTION_BANK.filter(q => q.level === "challenge");
-        gameState.questions = shuffleArray(challengePool).slice(0, 10);
+        selectedList = shuffleArray(challengePool).slice(0, 10);
       }
+
+      // 各問題の4択の並び順をランダムにシャッフル（左上連打で全問正解になるのを防止）
+      gameState.questions = selectedList.map(q => ({
+        ...q,
+        shuffledOptions: shuffleArray(q.options)
+      }));
 
       renderGameQuestion();
     }
@@ -3347,7 +3387,8 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       const currentNum = gameState.currentIndex + 1;
       const progressPercent = Math.round(((currentNum - 1) / total) * 100);
       const bins = getGameBinBoxes();
-      const optionBins = q.options.map(optId => bins.find(b => b.id === optId)).filter(Boolean);
+      const optionIds = q.shuffledOptions || q.options;
+      const optionBins = optionIds.map(optId => bins.find(b => b.id === optId)).filter(Boolean);
 
       container.innerHTML = `
         <div class="bg-white rounded-3xl shadow-md border-2 border-slate-200 overflow-hidden animate-pop-in">
@@ -3492,7 +3533,7 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         } else {
           renderGameQuestion();
         }
-      }, 650);
+      }, 550);
     }
 
     // 結果画面での表示フィルター（間違えた問題のみ / 全10問すべて）
