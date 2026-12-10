@@ -2714,7 +2714,7 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
     }
 
     // =========================================================================
-    // 9. 子ども向け ごみ分別ゲーム（漢字ふりがなON/OFF・効果音・自治体連動）
+    // 9. 子ども向け ごみ分別ゲーム（10問連続出題・リザルト画面一括詳細解説・ふりがなON/OFF）
     // =========================================================================
     let gameState = {
       furiganaOn: true,
@@ -2725,10 +2725,10 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       score: 0,
       combo: 0,
       maxCombo: 0,
+      answerHistory: [], // { question, selectedBinId, isCorrect } を全問分記録
       wrongQuestions: [],
-      answered: false,
-      lastIsCorrect: false,
-      selectedBoxId: "",
+      isTransitioning: false,
+      feedbackBanner: null, // { isCorrect, selectedBinId } 連続出題中の短時間フラッシュ表示用
       highScoreEasy: 0,
       highScoreChallenge: 0
     };
@@ -2803,9 +2803,9 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       ];
     }
 
-    // 子ども向けクイズ問題バンク（すべての漢字に <ruby> ふりがな付き）
+    // 子ども向けクイズ問題バンク（すべての漢字に <ruby> ふりがな付き・詳しい捨て方ステップ付き）
     const GAME_QUESTION_BANK = [
-      // --- かんたんコース向け基本問題 ---
+      // --- かんたんコース向け基本問題（10問） ---
       {
         id: "q_pet_tea",
         level: "easy",
@@ -2814,7 +2814,12 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'なかみを のみきって、キャップと ラベルを はずしたよ！',
         correctBin: "pet",
         options: ["pet", "burnable", "can_bottle", "non_burnable"],
-        explainRuby: 'お<ruby>茶<rt>ちゃ</rt></ruby>や ジュースの ペットボトルは、キャップと ラベルを はずして <ruby>軽<rt>かる</rt></ruby>く <ruby>水洗<rt>みずあら</rt></ruby>いしてから「ペットボトル」の <ruby>資源物<rt>しげんぶつ</rt></ruby>に だすよ！はずした キャップと ラベルは プラスチックごみ（または<ruby>可燃<rt>かねん</rt></ruby>ごみ）になるよ。'
+        disposalStepsRuby: [
+          '① <ruby>中<rt>なか</rt></ruby>の <ruby>飲<rt>の</rt></ruby>みものを ぜんぶ のみきる（<ruby>残<rt>のこ</rt></ruby>っていたら <ruby>流<rt>なが</rt></ruby>す）。',
+          '② フタ（キャップ）と まわりの フィルム（ラベル）を はずす。',
+          '③ <ruby>中<rt>なか</rt></ruby>を <ruby>水<rt>みず</rt></ruby>で かるく ゆすぎ、つぶして「ペットボトル」の <ruby>資源物<rt>しげんぶつ</rt></ruby>へ！',
+          '※ はずした キャップと ラベルは プラスチック<ruby>容器<rt>ようき</rt></ruby>（または<ruby>可燃<rt>かねん</rt></ruby>ごみ）に <ruby>分<rt>わ</rt></ruby>けてだそう。'
+        ]
       },
       {
         id: "q_banana",
@@ -2824,7 +2829,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'お<ruby>料理<rt>りょうり</rt></ruby>や おやつの あとに でた なまごみだよ！',
         correctBin: "burnable",
         options: ["burnable", "pet", "paper_cloth", "non_burnable"],
-        explainRuby: 'バナナの かわや <ruby>野菜<rt>やさい</rt></ruby>くずなどの「<ruby>生<rt>なま</rt></ruby>ごみ」は、<ruby>水分<rt>すいぶん</rt></ruby>を ぎゅっと しぼってから「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だそう！<ruby>水気<rt>みずけ</rt></ruby>を きると ごみが <ruby>軽<rt>かる</rt></ruby>くなって エコになるよ。'
+        disposalStepsRuby: [
+          '① <ruby>水<rt>みず</rt></ruby>に ぬれている ときは、ぎゅっと しぼって <ruby>水気<rt>みずけ</rt></ruby>を よくきる。',
+          '② <ruby>新聞紙<rt>しんぶんし</rt></ruby>や <ruby>水切<rt>みずき</rt></ruby>りネットに つつむと においや <ruby>汁<rt>しる</rt></ruby>もれを ふせげるよ。',
+          '③ <ruby>指定<rt>してい</rt></ruby>の ごみ<ruby>袋<rt>ぶくろ</rt></ruby>に <ruby>入<rt>い</rt></ruby>れて、しっかり しばって「<ruby>可燃<rt>かねん</rt></ruby>ごみ」の <ruby>日<rt>ひ</rt></ruby>に だそう！'
+        ]
       },
       {
         id: "q_aluminum_can",
@@ -2834,7 +2843,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'なかみを ぜんぶ のんで、<ruby>水<rt>みず</rt></ruby>で ゆすいだよ！',
         correctBin: "can_bottle",
         options: ["can_bottle", "pet", "non_burnable", "burnable"],
-        explainRuby: '<ruby>飲<rt>の</rt></ruby>みものの アルミ<ruby>缶<rt>かん</rt></ruby>や スチール<ruby>缶<rt>かん</rt></ruby>は、<ruby>中<rt>なか</rt></ruby>を <ruby>軽<rt>かる</rt></ruby>く <ruby>水洗<rt>みずあら</rt></ruby>いして「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>缶<rt>かん</rt></ruby>・びん）」へ！リサイクルすると、また <ruby>新<rt>あたら</rt></ruby>しい アルミ<ruby>缶<rt>かん</rt></ruby>に <ruby>生<rt>う</rt></ruby>まれ<ruby>変<rt>か</rt></ruby>わるよ。'
+        disposalStepsRuby: [
+          '① <ruby>中<rt>なか</rt></ruby>を <ruby>空<rt>から</rt></ruby>っぽにして、<ruby>水<rt>みず</rt></ruby>で かるく ゆすぐ。',
+          '② タバコの すいがらや ほかの ごみを <ruby>絶対<rt>ぜったい</rt></ruby>に <ruby>中<rt>なか</rt></ruby>に <ruby>入<rt>い</rt></ruby>れない。',
+          '③ <ruby>自治体<rt>じちたい</rt></ruby>の ルールに あわせて（<ruby>桑名市<rt>くわなし</rt></ruby>などは つぶさずに）「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>缶<rt>かん</rt></ruby>・びん）」に だそう！'
+        ]
       },
       {
         id: "q_newspaper",
@@ -2844,7 +2857,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: '<ruby>読<rt>よ</rt></ruby>みおわった <ruby>新聞<rt>しんぶん</rt></ruby>を ひもで しばったよ！',
         correctBin: "paper_cloth",
         options: ["paper_cloth", "burnable", "non_burnable", "pet"],
-        explainRuby: '<ruby>新聞紙<rt>しんぶんし</rt></ruby>や チラシは <ruby>燃<rt>も</rt></ruby>やしてしまうのではなく、ひもで <ruby>十文字<rt>じゅうもんじ</rt></ruby>に しばって「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」に だそう！<ruby>大切<rt>たいせつ</rt></ruby>な <ruby>木<rt>き</rt></ruby>を <ruby>守<rt>まも</rt></ruby>ることができるよ。'
+        disposalStepsRuby: [
+          '① <ruby>新聞紙<rt>しんぶんし</rt></ruby>と チラシを きれいに <ruby>重<rt>かさ</rt></ruby>ねて そろえる。',
+          '② ばらばらに ならないよう、ひもで <ruby>十文字<rt>じゅうもんじ</rt></ruby>（クロス）に しっかり しばる。',
+          '③ <ruby>雨<rt>あめ</rt></ruby>に ぬれると リサイクルしにくくなるので、<ruby>晴<rt>は</rt></ruby>れの <ruby>日<rt>ひ</rt></ruby>に「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」へ！'
+        ]
       },
       {
         id: "q_battery",
@@ -2854,7 +2871,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'おもちゃや リモコンから とりだした <ruby>電池<rt>でんち</rt></ruby>だよ！',
         correctBin: "battery_danger",
         options: ["battery_danger", "non_burnable", "burnable", "can_bottle"],
-        explainRuby: '<ruby>乾電池<rt>かんでんち</rt></ruby>を <ruby>普通<rt>ふつう</rt></ruby>のごみに まぜると、ごみ<ruby>収集車<rt>しゅうしゅうしゃ</rt></ruby>の なかで <ruby>火事<rt>かじ</rt></ruby>になる <ruby>危険<rt>きけん</rt></ruby>があるよ！<ruby>必<rt>かなら</rt></ruby>ず「<ruby>乾電池<rt>かんでんち</rt></ruby>・<ruby>有害<rt>ゆうがい</rt></ruby>ごみ」として <ruby>分<rt>わ</rt></ruby>けて だそう。'
+        disposalStepsRuby: [
+          '① おもちゃや リモコンから <ruby>電池<rt>でんち</rt></ruby>を かならず とりはずす。',
+          '② <ruby>プラス極<rt>きょく</rt></ruby>と <ruby>マイナス極<rt>きょく</rt></ruby>が くっついて <ruby>発熱<rt>はつねつ</rt></ruby>しないよう、<ruby>透明<rt>とうめい</rt></ruby>な <ruby>袋<rt>ぶくろ</rt></ruby>（または<ruby>有害<rt>ゆうがい</rt></ruby>ごみ<ruby>袋<rt>ぶくろ</rt></ruby>）に まとめる。',
+          '③ <ruby>普通<rt>ふつう</rt></ruby>のごみに まぜると ごみ<ruby>収集車<rt>しゅうしゅうしゃ</rt></ruby>の <ruby>火災<rt>かさい</rt></ruby>の げんいんになるため、<ruby>必<rt>かなら</rt></ruby>ず「<ruby>乾電池<rt>かんでんち</rt></ruby>・<ruby>有害<rt>ゆうがい</rt></ruby>ごみ」へ！'
+        ]
       },
       {
         id: "q_cardboard",
@@ -2864,7 +2885,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'たくはいびんで <ruby>届<rt>とど</rt></ruby>いた <ruby>箱<rt>ばこ</rt></ruby>を 平らに たたんだよ！',
         correctBin: "paper_cloth",
         options: ["paper_cloth", "burnable", "non_burnable", "pet"],
-        explainRuby: 'ダンボールは <ruby>平<rt>たい</rt></ruby>らに たたんで、ひもで しばって「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」に だすよ！ガムテープや <ruby>伝票<rt>でんぴょう</rt></ruby>は できるだけ はがしておこう。'
+        disposalStepsRuby: [
+          '① <ruby>箱<rt>はこ</rt></ruby>の なかを <ruby>空<rt>から</rt></ruby>っぽにして、たくはいびんの <ruby>伝票<rt>でんぴょう</rt></ruby>や テープを できるだけ はがす。',
+          '② <ruby>平<rt>たい</rt></ruby>らに つぶして <ruby>重<rt>かさ</rt></ruby>ね、ひもで <ruby>十文字<rt>じゅうもんじ</rt></ruby>に しばる。',
+          '③ <ruby>雨<rt>あめ</rt></ruby>に ぬれないように 気をつけて「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」に だそう！'
+        ]
       },
       {
         id: "q_glass_cup",
@@ -2874,7 +2899,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: '<ruby>飲<rt>の</rt></ruby>みもの用の <ruby>透明<rt>とうめい</rt></ruby>な ガラス製コップだよ！',
         correctBin: "non_burnable",
         options: ["non_burnable", "can_bottle", "pet", "burnable"],
-        explainRuby: 'ジャムや ジュースの「びん」は <ruby>資源物<rt>しげんぶつ</rt></ruby>だけど、ガラスの コップや お<ruby>皿<rt>さら</rt></ruby>は <ruby>溶<rt>と</rt></ruby>ける <ruby>温度<rt>おんど</rt></ruby>が ちがうので「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だすよ！'
+        disposalStepsRuby: [
+          '① ジャムや ジュースの「びん」とは ガラスの しゅるい（<ruby>溶<rt>と</rt></ruby>ける<ruby>温度<rt>おんど</rt></ruby>）が ちがうので、びんの <ruby>資源物<rt>しげんぶつ</rt></ruby>には <ruby>入<rt>い</rt></ruby>れない！',
+          '② <ruby>割<rt>わ</rt></ruby>れている ときは <ruby>厚紙<rt>あつがみ</rt></ruby>や <ruby>新聞紙<rt>しんぶんし</rt></ruby>で つつみ、「ガラス<ruby>危険<rt>きけん</rt></ruby>」と <ruby>書<rt>か</rt></ruby>いておく。',
+          '③ 「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」の <ruby>日<rt>ひ</rt></ruby>に だそう！'
+        ]
       },
       {
         id: "q_tissue",
@@ -2884,7 +2913,10 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'お<ruby>口<rt>くち</rt></ruby>や <ruby>机<rt>つくえ</rt></ruby>を ふいた あとの ティッシュだよ！',
         correctBin: "burnable",
         options: ["burnable", "paper_cloth", "non_burnable", "pet"],
-        explainRuby: 'よごれた ティッシュペーパーは リサイクルできないので「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！ティッシュの <ruby>外箱<rt>そとばこ</rt></ruby>（<ruby>紙<rt>かみ</rt></ruby>）は ビニールを はがせば <ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）になるよ。'
+        disposalStepsRuby: [
+          '① よごれた ティッシュや キッチンペーパーは <ruby>紙<rt>かみ</rt></ruby>の <ruby>繊維<rt>せんい</rt></ruby>が みじかく リサイクルできないため、「<ruby>可燃<rt>かねん</rt></ruby>ごみ」へ！',
+          '② ティッシュの <ruby>空<rt>あ</rt></ruby>き<ruby>箱<rt>ばこ</rt></ruby>は、<ruby>取<rt>と</rt></ruby>りだし<ruby>口<rt>ぐち</rt></ruby>の ビニールを はがして たためば「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」になるよ！'
+        ]
       },
       {
         id: "q_jam_jar",
@@ -2894,7 +2926,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'なかみを <ruby>食<rt>た</rt></ruby>べきって、<ruby>水<rt>みず</rt></ruby>で きれいに あらったよ！',
         correctBin: "can_bottle",
         options: ["can_bottle", "non_burnable", "pet", "burnable"],
-        explainRuby: '<ruby>食<rt>た</rt></ruby>べものや <ruby>飲<rt>の</rt></ruby>みものの ガラスびんは、フタを はずして <ruby>中<rt>なか</rt></ruby>を あらい「<ruby>資源物<rt>しげんぶつ</rt></ruby>（びん・<ruby>缶<rt>かん</rt></ruby>）」に だそう！'
+        disposalStepsRuby: [
+          '① <ruby>金属<rt>きんぞく</rt></ruby>や プラスチックの フタを はずす（<ruby>金属<rt>きんぞく</rt></ruby>フタは <ruby>金属類<rt>きんぞくるい</rt></ruby>・<ruby>不燃<rt>ふねん</rt></ruby>ごみへ）。',
+          '② <ruby>中<rt>なか</rt></ruby>を <ruby>水<rt>みず</rt></ruby>で きれいに あらって、よごれを おとす。',
+          '③ <ruby>割<rt>わ</rt></ruby>らないように「<ruby>資源物<rt>しげんぶつ</rt></ruby>（びん・<ruby>缶<rt>かん</rt></ruby>）」に だそう！（<ruby>化粧品<rt>けしょうひん</rt></ruby>の びんは <ruby>破砕<rt>はさい</rt></ruby>・<ruby>不燃<rt>ふねん</rt></ruby>ごみだよ）'
+        ]
       },
       {
         id: "q_sneakers",
@@ -2904,10 +2940,13 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: '<ruby>小<rt>ちい</rt></ruby>さくなって はけなくなった <ruby>靴<rt>くつ</rt></ruby>だよ！',
         correctBin: "burnable",
         options: ["burnable", "paper_cloth", "non_burnable", "can_bottle"],
-        explainRuby: '<ruby>靴<rt>くつ</rt></ruby>や 長ぐつは「<ruby>布<rt>ぬの</rt></ruby>・<ruby>衣類<rt>いるい</rt></ruby>」ではなく「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！（ピカピカ <ruby>光<rt>ひか</rt></ruby>る <ruby>靴<rt>くつ</rt></ruby>の ばあいは <ruby>電池<rt>でんち</rt></ruby>を とりはずしてね）'
+        disposalStepsRuby: [
+          '① <ruby>靴<rt>くつ</rt></ruby>や 長ぐつ、スリッパは「<ruby>布<rt>ぬの</rt></ruby>・<ruby>衣類<rt>いるい</rt></ruby>」ではなく「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！',
+          '② <ruby>歩<rt>ある</rt></ruby>くと <ruby>光<rt>ひか</rt></ruby>る <ruby>靴<rt>くつ</rt></ruby>や 音が出る <ruby>靴<rt>くつ</rt></ruby>の ばあいは、<ruby>電池<rt>でんち</rt></ruby>を とりはずしてから だそう。'
+        ]
       },
 
-      // --- チャレンジコース向け応用・ひっかけ問題 ---
+      // --- チャレンジコース向け応用・ひっかけ問題（10問） ---
       {
         id: "q_spray_can",
         level: "challenge",
@@ -2916,7 +2955,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'シューッと ガスを ぜんぶ <ruby>抜<rt>ぬ</rt></ruby>いて <ruby>空<rt>から</rt></ruby>っぽにしたよ！',
         correctBin: "battery_danger",
         options: ["battery_danger", "can_bottle", "non_burnable", "burnable"],
-        explainRuby: 'スプレー<ruby>缶<rt>かん</rt></ruby>や カセットボンベは、<ruby>飲<rt>の</rt></ruby>みものの <ruby>缶<rt>かん</rt></ruby>とは <ruby>別<rt>べつ</rt></ruby>にして「スプレー<ruby>缶<rt>かん</rt></ruby>・<ruby>危険物<rt>きけんぶつ</rt></ruby>」へ！<ruby>火<rt>ひ</rt></ruby>のけのない <ruby>外<rt>そと</rt></ruby>で <ruby>中身<rt>なかみ</rt></ruby>を <ruby>使<rt>つか</rt></ruby>いきろう（<ruby>穴<rt>あな</rt></ruby>あけは <ruby>不要<rt>ふよう</rt></ruby>・<ruby>禁止<rt>きんし</rt></ruby>の<ruby>自治体<rt>じちたい</rt></ruby>が<ruby>多<rt>おお</rt></ruby>いよ）。'
+        disposalStepsRuby: [
+          '① <ruby>火<rt>ひ</rt></ruby>のけのない <ruby>風通<rt>かぜとお</rt></ruby>しの よい <ruby>屋外<rt>おくがい</rt></ruby>で、シューッと 音が なくなるまで <ruby>中身<rt>なかみ</rt></ruby>と ガスを ぜんぶ <ruby>使<rt>つか</rt></ruby>いきる。',
+          '② ケガや ばくはつの <ruby>危険<rt>きけん</rt></ruby>があるため、<ruby>缶<rt>かん</rt></ruby>に <ruby>穴<rt>あな</rt></ruby>は あけない！',
+          '③ <ruby>飲<rt>の</rt></ruby>みものの <ruby>缶<rt>かん</rt></ruby>とは <ruby>別<rt>べつ</rt></ruby>にして、「スプレー<ruby>缶<rt>かん</rt></ruby>・<ruby>危険物<rt>きけんぶつ</rt></ruby>」の <ruby>回収<rt>かいしゅう</rt></ruby>へ だそう！'
+        ]
       },
       {
         id: "q_milk_pack",
@@ -2926,7 +2969,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: '<ruby>水<rt>みず</rt></ruby>で あらって <ruby>開<rt>ひら</rt></ruby>いて <ruby>乾<rt>かわ</rt></ruby>かしたよ！',
         correctBin: "paper_cloth",
         options: ["paper_cloth", "burnable", "pet", "non_burnable"],
-        explainRuby: '<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>白<rt>しろ</rt></ruby>い <ruby>飲料<rt>いんりょう</rt></ruby>パックは <ruby>上質<rt>じょうしつ</rt></ruby>な <ruby>紙<rt>かみ</rt></ruby>なので「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」へ！ただし、お<ruby>酒<rt>さけ</rt></ruby>や ジュースなど「<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>銀色<rt>ぎんいろ</rt></ruby>」のものは <ruby>可燃<rt>かねん</rt></ruby>ごみになるよ！'
+        disposalStepsRuby: [
+          '① <ruby>中<rt>なか</rt></ruby>を <ruby>水<rt>みず</rt></ruby>で きれいに すすぐ。',
+          '② ハサミなどで <ruby>切<rt>き</rt></ruby>り<ruby>開<rt>ひら</rt></ruby>いて <ruby>平<rt>たい</rt></ruby>らにし、よく <ruby>乾<rt>かわ</rt></ruby>かす。',
+          '③ ひもで しばって「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」または スーパーの <ruby>回収<rt>かいしゅう</rt></ruby>ボックスへ！'
+        ]
       },
       {
         id: "q_silver_pack",
@@ -2936,7 +2983,10 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: '<ruby>中<rt>なか</rt></ruby>を のぞくと アルミの <ruby>銀色<rt>ぎんいろ</rt></ruby>が はってあるよ！',
         correctBin: "burnable",
         options: ["burnable", "paper_cloth", "can_bottle", "non_burnable"],
-        explainRuby: '<ruby>内側<rt>うちがわ</rt></ruby>が <ruby>銀色<rt>ぎんいろ</rt></ruby>の 紙パックは、アルミが くっついていて <ruby>紙<rt>かみ</rt></ruby>として リサイクルできないため「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！ひっかけ<ruby>問題<rt>もんだい</rt></ruby>だね！'
+        disposalStepsRuby: [
+          '① <ruby>内側<rt>うちがわ</rt></ruby>に アルミはく（<ruby>銀色<rt>ぎんいろ</rt></ruby>のシート）が はってある 紙パックは、トイレットペーパーなどに リサイクルできない！',
+          '② <ruby>中身<rt>なかみ</rt></ruby>を のみきって かるく すすいだら、「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」として だそう！'
+        ]
       },
       {
         id: "q_broken_plate",
@@ -2946,7 +2996,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'バラバラに <ruby>割<rt>わ</rt></ruby>れて とがっていて あぶないよ！',
         correctBin: "non_burnable",
         options: ["non_burnable", "burnable", "can_bottle", "paper_cloth"],
-        explainRuby: '<ruby>割<rt>わ</rt></ruby>れた お<ruby>皿<rt>さら</rt></ruby>や ガラスは「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」へ！収集する人が ケガを しないように、<ruby>厚紙<rt>あつがみ</rt></ruby>や <ruby>箱<rt>はこ</rt></ruby>に つつんで「ガラス<ruby>危険<rt>きけん</rt></ruby>・ワレモノ」と <ruby>書<rt>か</rt></ruby>こう！'
+        disposalStepsRuby: [
+          '① そのまま <ruby>袋<rt>ぶくろ</rt></ruby>に <ruby>入<rt>い</rt></ruby>れると <ruby>袋<rt>ぶくろ</rt></ruby>が やぶれて 収集する人が ケガをするので <ruby>危険<rt>きけん</rt></ruby>！',
+          '② <ruby>厚紙<rt>あつがみ</rt></ruby>・<ruby>新聞紙<rt>しんぶんし</rt></ruby>・あき<ruby>箱<rt>ばこ</rt></ruby>などで しっかり つつむ。',
+          '③ わかりやすいように「ガラス<ruby>危険<rt>きけん</rt></ruby>」「ワレモノ<ruby>注意<rt>ちゅうい</rt></ruby>」と <ruby>書<rt>か</rt></ruby>いて「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」へ！'
+        ]
       },
       {
         id: "q_frying_pan",
@@ -2956,7 +3010,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'コゲついて <ruby>使<rt>つか</rt></ruby>えなくなった フライパンだよ！',
         correctBin: "non_burnable",
         options: ["non_burnable", "burnable", "can_bottle", "battery_danger"],
-        explainRuby: 'フライパンや やかんは「<ruby>破砕<rt>はさい</rt></ruby>ごみ・<ruby>金属類<rt>きんぞくるい</rt></ruby>（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だすよ！<ruby>飲<rt>の</rt></ruby>みものの「<ruby>飲料缶<rt>いんりょうかん</rt></ruby>」とは <ruby>分<rt>わ</rt></ruby>けて だすのが ポイントだよ。'
+        disposalStepsRuby: [
+          '① こびりついた <ruby>油<rt>あぶら</rt></ruby>や <ruby>食<rt>た</rt></ruby>べかすを 紙などで ふきとる。',
+          '② <ruby>飲<rt>の</rt></ruby>みものの「<ruby>飲料缶<rt>いんりょうかん</rt></ruby>」とは <ruby>別<rt>べつ</rt></ruby>にして、「<ruby>金属類<rt>きんぞくるい</rt></ruby>・<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だすよ！',
+          '※ 1mを こえる ながい ものや とても <ruby>大<rt>おお</rt></ruby>きい ものは クリーンセンターへ <ruby>持<rt>も</rt></ruby>ち<ruby>込<rt>こ</rt></ruby>もう。'
+        ]
       },
       {
         id: "q_umbrella",
@@ -2966,7 +3024,10 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: '<ruby>強<rt>つよ</rt></ruby>い <ruby>風<rt>かぜ</rt></ruby>で <ruby>骨<rt>ほね</rt></ruby>が まがってしまった <ruby>傘<rt>かさ</rt></ruby>だよ！',
         correctBin: "non_burnable",
         options: ["non_burnable", "burnable", "pet", "paper_cloth"],
-        explainRuby: '<ruby>傘<rt>かさ</rt></ruby>は <ruby>金属<rt>きんぞく</rt></ruby>や グラスファイバーの <ruby>骨<rt>ほね</rt></ruby>があるため「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だすよ！（<ruby>桑名市<rt>くわなし</rt></ruby>のように <ruby>布<rt>ぬの</rt></ruby>を はずして <ruby>可燃<rt>かねん</rt></ruby>ごみへ <ruby>分<rt>わ</rt></ruby>けるルールもあるよ）'
+        disposalStepsRuby: [
+          '① <ruby>傘<rt>かさ</rt></ruby>は <ruby>金属<rt>きんぞく</rt></ruby>や グラスファイバーの <ruby>骨<rt>ほね</rt></ruby>があるため、「<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だそう！',
+          '② <ruby>桑名市<rt>くわなし</rt></ruby>のように、<ruby>布<rt>ぬの</rt></ruby>（ビニール）<ruby>部分<rt>ぶぶん</rt></ruby>を はずして「<ruby>可燃<rt>かねん</rt></ruby>ごみ」に、ほねぐみを「<ruby>不燃<rt>ふねん</rt></ruby>ごみ」に <ruby>分<rt>わ</rt></ruby>ける <ruby>自治体<rt>じちたい</rt></ruby>もあるよ！'
+        ]
       },
       {
         id: "q_kitchen_knife",
@@ -2976,7 +3037,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: '<ruby>刃<rt>は</rt></ruby>が するどいので そのまま だすと とても <ruby>危険<rt>きけん</rt></ruby>！',
         correctBin: "non_burnable",
         options: ["non_burnable", "burnable", "battery_danger", "can_bottle"],
-        explainRuby: '<ruby>包丁<rt>ほうちょう</rt></ruby>や ハサミは「<ruby>金属類<rt>きんぞくるい</rt></ruby>・<ruby>不燃<rt>ふねん</rt></ruby>ごみ」へ！<ruby>刃<rt>は</rt></ruby>の <ruby>部分<rt>ぶぶん</rt></ruby>を <ruby>厚紙<rt>あつがみ</rt></ruby>や ダンボールで しっかり つつみ、「<ruby>刃物危険<rt>はものきけん</rt></ruby>」と <ruby>書<rt>か</rt></ruby>いて だそう！'
+        disposalStepsRuby: [
+          '① <ruby>刃<rt>は</rt></ruby>の <ruby>部分<rt>ぶぶん</rt></ruby>を <ruby>厚紙<rt>あつがみ</rt></ruby>や ダンボールで なんじゅうにも しっかり つつみ、テープで とめる。',
+          '② <ruby>外<rt>そと</rt></ruby>から <ruby>見<rt>み</rt></ruby>えるように「<ruby>刃物危険<rt>はものきけん</rt></ruby>」と <ruby>大<rt>おお</rt></ruby>きく <ruby>書<rt>か</rt></ruby>く。',
+          '③ 「<ruby>金属類<rt>きんぞくるい</rt></ruby>・<ruby>破砕<rt>はさい</rt></ruby>ごみ（<ruby>不燃<rt>ふねん</rt></ruby>ごみ）」に だそう！'
+        ]
       },
       {
         id: "q_plush_toy_small",
@@ -2986,7 +3051,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'おおきさは 50cmより <ruby>小<rt>ちい</rt></ruby>さくて、<ruby>電池<rt>でんち</rt></ruby>は <ruby>入<rt>はい</rt></ruby>っていないよ！',
         correctBin: "burnable",
         options: ["burnable", "paper_cloth", "non_burnable", "pet"],
-        explainRuby: 'ぬいぐるみは「<ruby>布<rt>ぬの</rt></ruby>・<ruby>衣類<rt>いるい</rt></ruby>」ではなく「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」だよ！<ruby>四日市市<rt>よっかいちし</rt></ruby>などでは 50cmを こえる <ruby>大<rt>おお</rt></ruby>きな ぬいぐるみは「<ruby>破砕<rt>はさい</rt></ruby>ごみ」になるよ！'
+        disposalStepsRuby: [
+          '① ぬいぐるみは <ruby>中<rt>なか</rt></ruby>に わたが つまっているため、「<ruby>布<rt>ぬの</rt></ruby>・<ruby>衣類<rt>いるい</rt></ruby>」ではなく「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」になるよ！',
+          '② <ruby>音<rt>おと</rt></ruby>がなったり <ruby>動<rt>うご</rt></ruby>いたりする ぬいぐるみは <ruby>電池<rt>でんち</rt></ruby>を <ruby>抜<rt>ぬ</rt></ruby>こう。',
+          '※ <ruby>四日市市<rt>よっかいちし</rt></ruby>などでは 50cmを こえる <ruby>大<rt>おお</rt></ruby>きな ぬいぐるみは「<ruby>破砕<rt>はさい</rt></ruby>ごみ」になるよ！'
+        ]
       },
       {
         id: "q_dirty_pizza_box",
@@ -2996,7 +3065,10 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'ダンボールだけど、<ruby>食<rt>た</rt></ruby>べものの <ruby>油<rt>あぶら</rt></ruby>で よごれているよ！',
         correctBin: "burnable",
         options: ["burnable", "paper_cloth", "non_burnable", "pet"],
-        explainRuby: '<ruby>油<rt>あぶら</rt></ruby>や <ruby>食<rt>た</rt></ruby>べもので よごれた <ruby>紙<rt>かみ</rt></ruby>・ダンボールは リサイクルの じゃまになるため「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」に だすよ！きれいな <ruby>部分<rt>ぶぶん</rt></ruby>だけ ちぎって <ruby>資源<rt>しげん</rt></ruby>にするのも いいね！'
+        disposalStepsRuby: [
+          '① <ruby>油<rt>あぶら</rt></ruby>や ソース、チーズが しみこんだ ダンボールは リサイクルの じゃまになるため「<ruby>可燃<rt>かねん</rt></ruby>ごみ（もえるごみ）」へ！',
+          '② フタの <ruby>部分<rt>ぶぶん</rt></ruby>など まったく よごれていない ところだけ ちぎれば「<ruby>資源物<rt>しげんぶつ</rt></ruby>（<ruby>紙類<rt>かみるい</rt></ruby>）」に だせるよ！'
+        ]
       },
       {
         id: "q_shampoo_bottle",
@@ -3006,7 +3078,11 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         hintRuby: 'ペットボトルではなく、お<ruby>風呂場<rt>ふろば</rt></ruby>で つかう ボトルだよ！',
         correctBin: "burnable",
         options: ["burnable", "pet", "can_bottle", "non_burnable"],
-        explainRuby: 'シャンプーや <ruby>洗剤<rt>せんざい</rt></ruby>の ボトルは「ペットボトル」ではないよ！<ruby>四日市市<rt>よっかいちし</rt></ruby>では「<ruby>可燃<rt>かねん</rt></ruby>ごみ」、プラマーク回収がある<ruby>自治体<rt>じちたい</rt></ruby>（<ruby>桑名市<rt>くわなし</rt></ruby>など）では「プラスチック<ruby>製容器包装<rt>せいようきほうそう</rt></ruby>」に だそう！'
+        disposalStepsRuby: [
+          '① <ruby>飲<rt>の</rt></ruby>みものや しょうゆの「PETマーク」とは ちがう プラスチックなので、「ペットボトル」には <ruby>入<rt>い</rt></ruby>れない！',
+          '② <ruby>中身<rt>なかみ</rt></ruby>を <ruby>使<rt>つか</rt></ruby>いきって、水で かるく すすぐ。',
+          '③ <ruby>四日市市<rt>よっかいちし</rt></ruby>では「<ruby>可燃<rt>かねん</rt></ruby>ごみ」、プラマーク回収がある <ruby>桑名市<rt>くわなし</rt></ruby>などでは「プラスチック<ruby>製容器包装<rt>せいようきほうそう</rt></ruby>」に だそう！'
+        ]
       }
     ];
 
@@ -3036,13 +3112,13 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = "triangle";
-            osc.frequency.setValueAtTime(freq, now + i * 0.08);
-            gain.gain.setValueAtTime(0.18, now + i * 0.08);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+            osc.frequency.setValueAtTime(freq, now + i * 0.07);
+            gain.gain.setValueAtTime(0.18, now + i * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.22);
             osc.connect(gain);
             gain.connect(ctx.destination);
-            osc.start(now + i * 0.08);
-            osc.stop(now + i * 0.08 + 0.25);
+            osc.start(now + i * 0.07);
+            osc.stop(now + i * 0.07 + 0.22);
           });
         } else if (type === "wrong") {
           // ブブー
@@ -3050,13 +3126,13 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(freq, now + i * 0.14);
-            gain.gain.setValueAtTime(0.12, now + i * 0.14);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.18);
+            osc.frequency.setValueAtTime(freq, now + i * 0.12);
+            gain.gain.setValueAtTime(0.12, now + i * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.16);
             osc.connect(gain);
             gain.connect(ctx.destination);
-            osc.start(now + i * 0.14);
-            osc.stop(now + i * 0.14 + 0.18);
+            osc.start(now + i * 0.12);
+            osc.stop(now + i * 0.12 + 0.16);
           });
         } else if (type === "fanfare") {
           const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
@@ -3170,32 +3246,33 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
 
           <div class="space-y-2">
             <h3 class="text-xl sm:text-2xl font-black text-slate-900">
-              ごみを <ruby>正<rt>ただ</rt></ruby>しい <ruby>箱<rt>はこ</rt></ruby>に <ruby>分<rt>わ</rt></ruby>けよう！
+              10<ruby>問<rt>もん</rt></ruby><ruby>連続<rt>れんぞく</rt></ruby>！ごみを <ruby>正<rt>ただ</rt></ruby>しい <ruby>箱<rt>はこ</rt></ruby>に <ruby>分<rt>わ</rt></ruby>けよう！
             </h3>
             <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-              でてくる ごみの <ruby>絵<rt>え</rt></ruby>を <ruby>見<rt>み</rt></ruby>て、どの <ruby>分別<rt>ぶんべつ</rt></ruby>ボックスに <ruby>入<rt>い</rt></ruby>れるか 4つの ボタンから えらんでね！<br>
+              10<ruby>問<rt>もん</rt></ruby> テンポよく <ruby>連続<rt>れんぞく</rt></ruby>で <ruby>問題<rt>もんだい</rt></ruby>が でてくるよ！<br>
+              まちがえた <ruby>問題<rt>もんだい</rt></ruby>や くわしい <ruby>捨<rt>す</rt></ruby>てかたは、<ruby>最後<rt>さいご</rt></ruby>の リザルト<ruby>画面<rt>がめん</rt></ruby>で まとめて <ruby>確認<rt>かくにん</rt></ruby>できるよ！<br>
               <span class="text-emerald-700 font-bold">※ <ruby>右上<rt>みぎうえ</rt></ruby>の ボタンで <ruby>漢字<rt>かんじ</rt></ruby>の ふりがなを ON / OFF できるよ！</span>
             </p>
           </div>
 
-          <!-- コース選択カード -->
+          <!-- コース選択カード（どちらも全10問連続） -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
             <button onclick="startGame('easy')" class="group bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border-2 border-emerald-400 rounded-2xl p-4 transition shadow-sm hover:shadow-md active:scale-[0.98] flex flex-col justify-between space-y-3">
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
                   <span class="bg-emerald-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">おすすめ！</span>
-                  <span class="text-xs font-bold text-emerald-800"><ruby>全<rt>ぜん</rt></ruby>8<ruby>問<rt>もん</rt></ruby></span>
+                  <span class="text-xs font-bold text-emerald-800"><ruby>全<rt>ぜん</rt></ruby>10<ruby>問<rt>もん</rt></ruby><ruby>連続<rt>れんぞく</rt></ruby></span>
                 </div>
                 <h4 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
                   <span>🌟 かんたんコース</span>
                 </h4>
                 <p class="text-xs text-slate-600">
-                  ペットボトルや あき<ruby>缶<rt>かん</rt></ruby>、<ruby>新聞紙<rt>しんぶんし</rt></ruby>など、<ruby>毎日<rt>まいにち</rt></ruby>でる <ruby>基本<rt>きほん</rt></ruby>のごみに チャレンジしよう！
+                  ペットボトルや あき<ruby>缶<rt>かん</rt></ruby>、<ruby>新聞紙<rt>しんぶんし</rt></ruby>など、<ruby>毎日<rt>まいにち</rt></ruby>でる <ruby>基本<rt>きほん</rt></ruby>のごみ 10<ruby>問<rt>もん</rt></ruby>に チャレンジしよう！
                 </p>
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-emerald-200/80 text-xs font-black text-emerald-700">
                 <span>さいこう：<span class="text-sm">${gameState.highScoreEasy}</span> <ruby>点<rt>てん</rt></ruby></span>
-                <span class="bg-emerald-600 text-white px-3 py-1 rounded-lg group-hover:translate-x-0.5 transition">あそぶ ▶</span>
+                <span class="bg-emerald-600 text-white px-3 py-1 rounded-lg group-hover:translate-x-0.5 transition">スタート ▶</span>
               </div>
             </button>
 
@@ -3203,13 +3280,13 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
                   <span class="bg-amber-500 text-slate-900 text-xs font-black px-2.5 py-0.5 rounded-full">ものしり<ruby>博士<rt>はかせ</rt></ruby></span>
-                  <span class="text-xs font-bold text-amber-800"><ruby>全<rt>ぜん</rt></ruby>10<ruby>問<rt>もん</rt></ruby></span>
+                  <span class="text-xs font-bold text-amber-800"><ruby>全<rt>ぜん</rt></ruby>10<ruby>問<rt>もん</rt></ruby><ruby>連続<rt>れんぞく</rt></ruby></span>
                 </div>
                 <h4 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
                   <span>🔥 チャレンジコース</span>
                 </h4>
                 <p class="text-xs text-slate-600">
-                  スプレー<ruby>缶<rt>かん</rt></ruby>や <ruby>割<rt>わ</rt></ruby>れたお<ruby>皿<rt>さら</rt></ruby>、ひっかけ<ruby>問題<rt>もんだい</rt></ruby>など、<ruby>分別<rt>ぶんべつ</rt></ruby>マスターを めざす <ruby>上級<rt>じょうきゅう</rt></ruby>コース！
+                  スプレー<ruby>缶<rt>かん</rt></ruby>や <ruby>割<rt>わ</rt></ruby>れたお<ruby>皿<rt>さら</rt></ruby>、ひっかけ<ruby>問題<rt>もんだい</rt></ruby>など、<ruby>分別<rt>ぶんべつ</rt></ruby>マスターを めざす <ruby>上級<rt>じょうきゅう</rt></ruby> 10<ruby>問<rt>もん</rt></ruby>コース！
                 </p>
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-amber-200/80 text-xs font-black text-amber-800">
@@ -3238,18 +3315,19 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       gameState.score = 0;
       gameState.combo = 0;
       gameState.maxCombo = 0;
+      gameState.answerHistory = [];
       gameState.wrongQuestions = [];
-      gameState.answered = false;
+      gameState.isTransitioning = false;
+      gameState.feedbackBanner = null;
 
       if (customQuestions && customQuestions.length > 0) {
         gameState.questions = shuffleArray(customQuestions);
       } else if (mode === "easy") {
         const easyPool = GAME_QUESTION_BANK.filter(q => q.level === "easy");
-        gameState.questions = shuffleArray(easyPool).slice(0, 8);
+        gameState.questions = shuffleArray(easyPool).slice(0, 10);
       } else {
         const challengePool = GAME_QUESTION_BANK.filter(q => q.level === "challenge");
-        const easyExtra = shuffleArray(GAME_QUESTION_BANK.filter(q => q.level === "easy")).slice(0, 2);
-        gameState.questions = shuffleArray([...challengePool, ...easyExtra]).slice(0, 10);
+        gameState.questions = shuffleArray(challengePool).slice(0, 10);
       }
 
       renderGameQuestion();
@@ -3281,7 +3359,7 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
               </span>
               ${gameState.combo >= 2 ? `
                 <span class="bg-rose-500 text-white font-black text-xs px-2.5 py-1 rounded-full animate-bounce">
-                  🔥 ${gameState.combo}<ruby>連続<rt>れんぞく</rt></ruby><ruby>正解<rt>せいかい</rt></ruby>！
+                  🔥 ${gameState.combo}<ruby>連続<rt>れんぞく</rt></ruby>！
                 </span>
               ` : ''}
             </div>
@@ -3301,7 +3379,21 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
           </div>
 
           <!-- 問題アイテムカード -->
-          <div class="p-5 sm:p-6 text-center space-y-3 bg-gradient-to-b from-sky-50/70 to-white">
+          <div class="relative p-5 sm:p-6 text-center space-y-3 bg-gradient-to-b from-sky-50/70 to-white">
+            ${gameState.feedbackBanner ? `
+              <div class="absolute inset-0 z-10 flex items-center justify-center bg-white/85 backdrop-blur-[2px] animate-pop-in">
+                <div class="px-6 py-4 rounded-3xl shadow-lg border-4 ${gameState.feedbackBanner.isCorrect ? 'bg-emerald-50 border-emerald-500 text-emerald-700' : 'bg-rose-50 border-rose-500 text-rose-700'}">
+                  <div class="text-5xl mb-1">${gameState.feedbackBanner.isCorrect ? '⭕' : '❌'}</div>
+                  <p class="text-xl sm:text-2xl font-black">
+                    ${gameState.feedbackBanner.isCorrect ? 'せいかい！' : 'ざんねん！'}
+                  </p>
+                  <p class="text-xs font-bold mt-1 text-slate-600">
+                    ${currentNum < total ? 'つぎの もんだいへ...' : 'リザルトを けいさんちゅう...'}
+                  </p>
+                </div>
+              </div>
+            ` : ''}
+
             <p class="text-xs sm:text-sm font-bold text-slate-500">
               この ごみは どの <ruby>箱<rt>はこ</rt></ruby>に <ruby>分<rt>わ</rt></ruby>けるかな？
             </p>
@@ -3320,98 +3412,54 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
             </div>
           </div>
 
-          <!-- 4択分別ボックスボタン -->
-          <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-200 space-y-3">
+          <!-- 4択分別ボックスボタン（一問ごとの解説は出さず、テンポよく次の問題へ進みます） -->
+          <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-200">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               ${optionBins.map(bin => {
                 let btnStateClass = bin.bgClass;
-                let statusIcon = "";
-                if (gameState.answered) {
-                  if (bin.id === q.correctBin) {
-                    btnStateClass = "bg-emerald-600 border-emerald-800 text-white ring-4 ring-emerald-300 scale-[1.02]";
-                    statusIcon = `<span class="bg-white text-emerald-700 font-black text-xs px-2 py-0.5 rounded-full">⭕ せいかい</span>`;
-                  } else if (bin.id === gameState.selectedBoxId) {
-                    btnStateClass = "bg-rose-700 border-rose-900 text-white opacity-90";
-                    statusIcon = `<span class="bg-white text-rose-700 font-black text-xs px-2 py-0.5 rounded-full">❌ えらんだ箱</span>`;
+                if (gameState.isTransitioning && gameState.feedbackBanner) {
+                  if (bin.id === gameState.feedbackBanner.selectedBinId) {
+                    btnStateClass = gameState.feedbackBanner.isCorrect
+                      ? "bg-emerald-600 border-emerald-800 text-white ring-4 ring-emerald-300 scale-[1.02]"
+                      : "bg-rose-700 border-rose-900 text-white ring-4 ring-rose-300";
                   } else {
-                    btnStateClass = "bg-slate-300 border-slate-400 text-slate-600 opacity-60";
+                    btnStateClass = "bg-slate-300 border-slate-400 text-slate-600 opacity-65";
                   }
                 }
                 return `
                   <button
                     onclick="submitGameAnswer('${bin.id}')"
-                    ${gameState.answered ? 'disabled' : ''}
+                    ${gameState.isTransitioning ? 'disabled' : ''}
                     class="${btnStateClass} border-b-4 rounded-2xl p-3.5 sm:p-4 text-left transition active:translate-y-0.5 shadow-sm flex items-center gap-3">
                     <span class="text-3xl sm:text-4xl shrink-0 bg-white/20 w-12 h-12 rounded-xl flex items-center justify-center">
                       ${bin.emoji}
                     </span>
                     <div class="flex-1 min-w-0">
-                      <div class="flex items-center justify-between gap-1 flex-wrap">
-                        <span class="font-black text-sm sm:text-base leading-snug">${bin.labelRuby}</span>
-                        ${statusIcon}
-                      </div>
+                      <span class="font-black text-sm sm:text-base leading-snug block">${bin.labelRuby}</span>
                       <p class="text-[11px] opacity-90 mt-0.5">${bin.subRuby}</p>
                     </div>
                   </button>
                 `;
               }).join('')}
             </div>
-
-            <!-- 回答後の解説＆次へボタン -->
-            ${gameState.answered ? renderGameFeedbackBox(q, bins) : ''}
           </div>
-        </div>
-      `;
-    }
-
-    function renderGameFeedbackBox(q, bins) {
-      const correctBinObj = bins.find(b => b.id === q.correctBin);
-      const isLast = gameState.currentIndex >= gameState.questions.length - 1;
-
-      return `
-        <div class="mt-4 rounded-2xl p-4 sm:p-5 border-2 ${gameState.lastIsCorrect ? 'bg-emerald-50 border-emerald-400' : 'bg-rose-50 border-rose-400'} space-y-3 animate-pop-in">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
-              <span class="text-2xl sm:text-3xl">${gameState.lastIsCorrect ? '🎉' : '💦'}</span>
-              <div>
-                <h4 class="text-base sm:text-lg font-black ${gameState.lastIsCorrect ? 'text-emerald-800' : 'text-rose-800'}">
-                  ${gameState.lastIsCorrect
-                    ? 'だいせいかい！やったね！'
-                    : `おしい！せいかいは「${correctBinObj ? correctBinObj.labelRuby : ''}」だよ！`}
-                </h4>
-              </div>
-            </div>
-            ${gameState.lastIsCorrect ? `
-              <span class="bg-amber-400 text-slate-900 font-black text-xs px-3 py-1 rounded-full shadow-sm">
-                +${100 + Math.max(0, (gameState.combo - 1) * 20)} <ruby>点<rt>てん</rt></ruby>ゲット！
-              </span>
-            ` : ''}
-          </div>
-
-          <div class="bg-white rounded-xl p-3.5 border ${gameState.lastIsCorrect ? 'border-emerald-200' : 'border-rose-200'} text-xs sm:text-sm text-slate-800">
-            <p class="font-black text-emerald-700 mb-1 flex items-center gap-1">
-              <i class="fa-solid fa-lightbulb text-amber-500"></i>
-              <span>なるほど！<ruby>分別<rt>ぶんべつ</rt></ruby>メモ</span>
-            </p>
-            <p>${q.explainRuby}</p>
-          </div>
-
-          <button onclick="nextGameQuestion()" class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-black py-3.5 px-5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm sm:text-base">
-            <span>${isLast ? '🏆 けっか はっぴょうを みる！' : 'つぎの もんだいへ ▶'}</span>
-          </button>
         </div>
       `;
     }
 
     function submitGameAnswer(selectedBinId) {
-      if (gameState.answered) return;
+      if (gameState.isTransitioning) return;
       const q = gameState.questions[gameState.currentIndex];
       if (!q) return;
 
-      gameState.answered = true;
-      gameState.selectedBoxId = selectedBinId;
+      gameState.isTransitioning = true;
       const isCorrect = selectedBinId === q.correctBin;
-      gameState.lastIsCorrect = isCorrect;
+
+      gameState.answerHistory.push({
+        question: q,
+        selectedBinId: selectedBinId,
+        isCorrect: isCorrect
+      });
 
       if (isCorrect) {
         playGameSound("correct");
@@ -3427,30 +3475,46 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
         gameState.wrongQuestions.push(q);
       }
 
+      gameState.feedbackBanner = {
+        isCorrect: isCorrect,
+        selectedBinId: selectedBinId
+      };
       renderGameQuestion();
+
+      // 0.65秒後に自動で次の問題へ（10問連続テンポ進行）
+      setTimeout(() => {
+        gameState.currentIndex += 1;
+        gameState.isTransitioning = false;
+        gameState.feedbackBanner = null;
+
+        if (gameState.currentIndex >= gameState.questions.length) {
+          renderGameResult();
+        } else {
+          renderGameQuestion();
+        }
+      }, 650);
     }
 
-    function nextGameQuestion() {
-      playGameSound("click");
-      gameState.currentIndex += 1;
-      gameState.answered = false;
-      gameState.selectedBoxId = "";
+    // 結果画面での表示フィルター（間違えた問題のみ / 全10問すべて）
+    let resultReviewFilter = "wrong";
 
-      if (gameState.currentIndex >= gameState.questions.length) {
-        renderGameResult();
-      } else {
-        renderGameQuestion();
+    function setResultReviewFilter(filterType) {
+      resultReviewFilter = filterType;
+      renderGameResult(false);
+    }
+
+    function renderGameResult(playSound = true) {
+      if (playSound) {
+        playGameSound("fanfare");
+        resultReviewFilter = gameState.wrongQuestions.length > 0 ? "wrong" : "all";
       }
-    }
-
-    function renderGameResult() {
-      playGameSound("fanfare");
       const container = document.getElementById('game-stage-container');
       if (!container) return;
 
       const total = gameState.questions.length;
       const correctCount = total - gameState.wrongQuestions.length;
       const accuracy = Math.round((correctCount / total) * 100);
+      const bins = getGameBinBoxes();
 
       // ハイスコア更新
       if (gameState.mode === "easy" && gameState.score > gameState.highScoreEasy) {
@@ -3463,7 +3527,7 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
 
       let rankEmoji = "🌱";
       let rankTitleRuby = '<ruby>分別<rt>ぶんべつ</rt></ruby>チャレンジャー';
-      let rankMessageRuby = 'よく がんばったね！まちがえた <ruby>問題<rt>もんだい</rt></ruby>を ふくしゅうして、もっと <ruby>詳<rt>くわ</rt></ruby>しくなろう！';
+      let rankMessageRuby = 'よく がんばったね！<ruby>下<rt>した</rt></ruby>の「くわしい <ruby>捨<rt>す</rt></ruby>てかたガイド」で まちがえた <ruby>問題<rt>もんだい</rt></ruby>を チェックしよう！';
 
       if (accuracy === 100) {
         rankEmoji = "👑";
@@ -3472,58 +3536,157 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       } else if (accuracy >= 70) {
         rankEmoji = "🌟";
         rankTitleRuby = '<ruby>地球<rt>ちきゅう</rt></ruby>を まもる エコヒーロー！';
-        rankMessageRuby = 'すごい！たくさんの ごみを <ruby>正<rt>ただ</rt></ruby>しく <ruby>分<rt>わ</rt></ruby>けられたね！おうちでも やってみよう！';
+        rankMessageRuby = 'すごい！たくさんの ごみを <ruby>正<rt>ただ</rt></ruby>しく <ruby>分<rt>わ</rt></ruby>けられたね！まちがえた <ruby>問題<rt>もんだい</rt></ruby>の <ruby>捨<rt>す</rt></ruby>てかたも <ruby>見<rt>み</rt></ruby>てみよう！';
       }
 
+      const displayedRecords = resultReviewFilter === "wrong"
+        ? gameState.answerHistory.map((item, idx) => ({ ...item, qNum: idx + 1 })).filter(item => !item.isCorrect)
+        : gameState.answerHistory.map((item, idx) => ({ ...item, qNum: idx + 1 }));
+
+      const reviewCardsHtml = displayedRecords.map(rec => {
+        const q = rec.question;
+        const correctBin = bins.find(b => b.id === q.correctBin);
+        const userBin = bins.find(b => b.id === rec.selectedBinId);
+        const steps = q.disposalStepsRuby || [];
+
+        return `
+          <div class="rounded-2xl border-2 ${rec.isCorrect ? 'border-emerald-300 bg-emerald-50/40' : 'border-rose-300 bg-rose-50/50'} p-4 text-left space-y-3">
+            <!-- 問題ヘッダー -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="text-3xl bg-white w-12 h-12 rounded-2xl border border-slate-200 flex items-center justify-center shrink-0 shadow-sm">
+                  ${q.emoji}
+                </span>
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-black px-2 py-0.5 rounded-full ${rec.isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">
+                      <ruby>第<rt>だい</rt></ruby>${rec.qNum}<ruby>問<rt>もん</rt></ruby>：${rec.isCorrect ? '⭕ せいかい' : '❌ まちがい'}
+                    </span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-black text-slate-900 mt-1">
+                    ${q.nameRuby}
+                  </h4>
+                </div>
+              </div>
+            </div>
+
+            <!-- あなたの回答 vs 正しい分別先 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              ${!rec.isCorrect ? `
+                <div class="bg-white border border-rose-200 rounded-xl p-2.5">
+                  <span class="text-[11px] font-bold text-rose-600 block">きみが えらんだ <ruby>箱<rt>はこ</rt></ruby></span>
+                  <span class="font-black text-slate-800 text-sm mt-0.5 block">
+                    ${userBin ? `${userBin.emoji} ${userBin.labelRuby}` : ''}
+                  </span>
+                </div>
+              ` : ''}
+              <div class="bg-white border-2 border-emerald-400 rounded-xl p-2.5 ${rec.isCorrect ? 'sm:col-span-2' : ''}">
+                <span class="text-[11px] font-bold text-emerald-700 block">⭕ <ruby>正<rt>ただ</rt></ruby>しい <ruby>分別<rt>ぶんべつ</rt></ruby>・だす<ruby>場所<rt>ばしょ</rt></ruby></span>
+                <span class="font-black text-emerald-900 text-sm mt-0.5 block">
+                  ${correctBin ? `${correctBin.emoji} ${correctBin.labelRuby}` : ''}
+                </span>
+              </div>
+            </div>
+
+            <!-- 詳しい捨て方・準備手順 -->
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 space-y-1.5">
+              <p class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-book-open text-amber-500"></i>
+                <span>このごみの くわしい <ruby>捨<rt>す</rt></ruby>てかた・<ruby>準備<rt>じゅんび</rt></ruby></span>
+              </p>
+              <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                ${steps.map(step => `
+                  <li class="leading-relaxed pl-1">${step}</li>
+                `).join('')}
+              </ul>
+            </div>
+          </div>
+        `;
+      }).join('');
+
       container.innerHTML = `
-        <div class="bg-white rounded-3xl shadow-lg border-2 border-amber-300 p-5 sm:p-7 text-center space-y-5 animate-pop-in">
-          <div class="space-y-1">
-            <span class="inline-block bg-amber-400 text-slate-900 font-black text-xs px-3 py-1 rounded-full">
-              🎊 けっか はっぴょう 🎊
-            </span>
-            <div class="text-6xl py-2 animate-float">${rankEmoji}</div>
-            <h3 class="text-xl sm:text-2xl font-black text-slate-900">
-              ${rankTitleRuby}
-            </h3>
-            <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-              ${rankMessageRuby}
-            </p>
+        <div class="space-y-4 animate-pop-in">
+          <!-- 総合スコアカード -->
+          <div class="bg-white rounded-3xl shadow-lg border-2 border-amber-300 p-5 sm:p-7 text-center space-y-5">
+            <div class="space-y-1">
+              <span class="inline-block bg-amber-400 text-slate-900 font-black text-xs px-3 py-1 rounded-full">
+                🎊 10<ruby>問<rt>もん</rt></ruby>チャレンジ リザルト<ruby>発表<rt>はっぴょう</rt></ruby> 🎊
+              </span>
+              <div class="text-6xl py-2 animate-float">${rankEmoji}</div>
+              <h3 class="text-xl sm:text-2xl font-black text-slate-900">
+                ${rankTitleRuby}
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+                ${rankMessageRuby}
+              </p>
+            </div>
+
+            <!-- スコアパネル -->
+            <div class="grid grid-cols-3 gap-2.5 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div>
+                <p class="text-[11px] font-bold text-slate-500"><ruby>合計得点<rt>ごうけいとくてん</rt></ruby></p>
+                <p class="text-xl sm:text-2xl font-black text-emerald-600 mt-0.5">${gameState.score}<span class="text-xs"><ruby>点<rt>てん</rt></ruby></span></p>
+              </div>
+              <div class="border-x border-slate-200">
+                <p class="text-[11px] font-bold text-slate-500"><ruby>正解数<rt>せいかいすう</rt></ruby></p>
+                <p class="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">${correctCount}<span class="text-xs"> / ${total}<ruby>問<rt>もん</rt></ruby></span></p>
+              </div>
+              <div>
+                <p class="text-[11px] font-bold text-slate-500"><ruby>最大<rt>さいだい</rt></ruby>コンボ</p>
+                <p class="text-xl sm:text-2xl font-black text-amber-500 mt-0.5">${gameState.maxCombo}<span class="text-xs"><ruby>連続<rt>れんぞく</rt></ruby></span></p>
+              </div>
+            </div>
+
+            <!-- アクションボタン群 -->
+            <div class="space-y-2.5 pt-1">
+              ${gameState.wrongQuestions.length > 0 ? `
+                <button onclick="retryWrongQuestions()" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-900 font-black py-3.5 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-2 text-sm sm:text-base">
+                  <i class="fa-solid fa-rotate-right"></i>
+                  <span>まちがえた ${gameState.wrongQuestions.length}<ruby>問<rt>もん</rt></ruby>だけ もういちど <ruby>挑戦<rt>ちょうせん</rt></ruby>する！</span>
+                </button>
+              ` : ''}
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button onclick="startGame('${gameState.mode === 'review' ? 'easy' : gameState.mode}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black py-3.5 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                  <i class="fa-solid fa-play"></i>
+                  <span>もういちど 10<ruby>問<rt>もん</rt></ruby>あそぶ</span>
+                </button>
+                <button onclick="renderGameStartScreen()" class="bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-800 font-black py-3.5 px-4 rounded-2xl border border-slate-300 transition flex items-center justify-center gap-2 text-sm">
+                  <i class="fa-solid fa-list"></i>
+                  <span>コースを えらぶ</span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <!-- スコアパネル -->
-          <div class="grid grid-cols-3 gap-2.5 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-            <div>
-              <p class="text-[11px] font-bold text-slate-500"><ruby>合計得点<rt>ごうけいとくてん</rt></ruby></p>
-              <p class="text-xl sm:text-2xl font-black text-emerald-600 mt-0.5">${gameState.score}<span class="text-xs"><ruby>点<rt>てん</rt></ruby></span></p>
-            </div>
-            <div class="border-x border-slate-200">
-              <p class="text-[11px] font-bold text-slate-500"><ruby>正解数<rt>せいかいすう</rt></ruby></p>
-              <p class="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">${correctCount}<span class="text-xs"> / ${total}<ruby>問<rt>もん</rt></ruby></span></p>
-            </div>
-            <div>
-              <p class="text-[11px] font-bold text-slate-500"><ruby>最大<rt>さいだい</rt></ruby>コンボ</p>
-              <p class="text-xl sm:text-2xl font-black text-amber-500 mt-0.5">${gameState.maxCombo}<span class="text-xs"><ruby>連続<rt>れんぞく</rt></ruby></span></p>
-            </div>
-          </div>
+          <!-- リザルトまとめ解説セクション（間違えた問題＆詳しい捨て方一覧） -->
+          <div class="bg-white rounded-3xl shadow-md border-2 border-slate-200 p-4 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-200 pb-3">
+              <div>
+                <h4 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-clipboard-check text-emerald-600"></i>
+                  <span>ふりかえり＆くわしい <ruby>捨<rt>す</rt></ruby>てかたガイド</span>
+                </h4>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  <ruby>正<rt>ただ</rt></ruby>しい <ruby>分別<rt>ぶんべつ</rt></ruby>と おうちでの <ruby>出<rt>だ</rt></ruby>しかたを まとめて <ruby>確認<rt>かくにん</rt></ruby>しよう！
+                </p>
+              </div>
 
-          <!-- アクションボタン群 -->
-          <div class="space-y-2.5 pt-1">
-            ${gameState.wrongQuestions.length > 0 ? `
-              <button onclick="retryWrongQuestions()" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-900 font-black py-3.5 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-2 text-sm sm:text-base">
-                <i class="fa-solid fa-rotate-right"></i>
-                <span>まちがえた ${gameState.wrongQuestions.length}<ruby>問<rt>もん</rt></ruby>だけ ふくしゅうする！</span>
-              </button>
-            ` : ''}
+              <!-- 表示切替タブ（間違えた問題のみ / 全問すべて） -->
+              <div class="flex gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0">
+                ${gameState.wrongQuestions.length > 0 ? `
+                  <button onclick="setResultReviewFilter('wrong')" class="px-3 py-1.5 rounded-lg text-xs font-black transition ${resultReviewFilter === 'wrong' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                    まちがえた<ruby>問題<rt>もんだい</rt></ruby> (${gameState.wrongQuestions.length})
+                  </button>
+                ` : ''}
+                <button onclick="setResultReviewFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-black transition ${resultReviewFilter === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                  <ruby>全<rt>ぜん</rt></ruby>${total}<ruby>問<rt>もん</rt></ruby>すべて
+                </button>
+              </div>
+            </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button onclick="startGame('${gameState.mode === 'review' ? 'easy' : gameState.mode}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black py-3.5 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
-                <i class="fa-solid fa-play"></i>
-                <span>もういちど あそぶ</span>
-              </button>
-              <button onclick="renderGameStartScreen()" class="bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-800 font-black py-3.5 px-4 rounded-2xl border border-slate-300 transition flex items-center justify-center gap-2 text-sm">
-                <i class="fa-solid fa-list"></i>
-                <span>コースを えらぶ</span>
-              </button>
+            <div class="space-y-3">
+              ${reviewCardsHtml}
             </div>
           </div>
         </div>
