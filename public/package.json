@@ -1,6 +1,6 @@
 {
   "name": "ai-gomi-navi",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "全国47都道府県・自治体対応 AIごみ分別ナビ＆子ども向け分別ゲーム (Cloudflare Workers + Gemini API + Google Maps API)",
   "scripts": {

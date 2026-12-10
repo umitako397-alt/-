@@ -164,10 +164,17 @@
           <h1 id="header-app-title" class="text-lg sm:text-xl font-black tracking-tight leading-tight mt-0.5">四日市 AIごみ分別ナビ</h1>
         </div>
       </div>
-      <button onclick="openRuleModal()" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 px-3 py-2 rounded-xl font-bold transition flex items-center gap-1.5 shrink-0">
-        <i class="fa-solid fa-circle-info"></i>
-        <span class="hidden sm:inline">共通ルール</span>
-      </button>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- 漢字ふりがな ON / OFF ボタン（共通ルールの隣） -->
+        <button id="toggle-furigana-btn" onclick="toggleGameFurigana()" class="text-xs sm:text-sm bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-900 px-2.5 sm:px-3 py-2 rounded-xl font-black transition flex items-center gap-1.5 shrink-0 shadow-sm" aria-pressed="true" title="ふりがなの表示ON/OFFを切り替え">
+          <span class="bg-slate-900 text-amber-300 text-[10px] sm:text-[11px] font-black px-1.5 py-0.5 rounded leading-none">あ</span>
+          <span id="furigana-btn-label">ふりがな:ON</span>
+        </button>
+        <button onclick="openRuleModal()" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 px-2.5 sm:px-3 py-2 rounded-xl font-bold transition flex items-center gap-1.5 shrink-0">
+          <i class="fa-solid fa-circle-info"></i>
+          <span class="hidden sm:inline">共通ルール</span>
+        </button>
+      </div>
     </div>
 
     <!-- タブナビゲーション（5タブ構成：カメラ判定・品目検索・施設マップ・分別ゲーム・履歴） -->
@@ -418,12 +425,6 @@
           </div>
 
           <div class="flex items-center gap-2 ml-auto">
-            <!-- 漢字ふりがな ON / OFF ボタン -->
-            <button id="toggle-furigana-btn" onclick="toggleGameFurigana()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5 border-2 border-emerald-700" aria-pressed="true">
-              <span class="bg-white text-emerald-700 text-[11px] font-black px-1.5 py-0.5 rounded">あ</span>
-              <span id="furigana-btn-label">ふりがな：ON</span>
-            </button>
-
             <!-- 効果音 ON / OFF ボタン -->
             <button id="toggle-sound-btn" onclick="toggleGameSound()" class="bg-white hover:bg-slate-100 active:scale-95 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm border-2 border-slate-200 transition flex items-center gap-1" title="効果音（こうかおん）の切り替え">
               <i id="game-sound-icon" class="fa-solid fa-volume-high text-amber-500"></i>
@@ -3190,20 +3191,24 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
       const root = document.getElementById('game-furigana-root');
       const btn = document.getElementById('toggle-furigana-btn');
       const label = document.getElementById('furigana-btn-label');
-      if (!root || !btn || !label) return;
+      if (!btn || !label) return;
 
       if (gameState.furiganaOn) {
-        root.classList.remove('furigana-off');
-        root.classList.add('furigana-on');
-        btn.className = "bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5 border-2 border-emerald-700";
+        if (root) {
+          root.classList.remove('furigana-off');
+          root.classList.add('furigana-on');
+        }
+        btn.className = "text-xs sm:text-sm bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-900 px-2.5 sm:px-3 py-2 rounded-xl font-black transition flex items-center gap-1.5 shrink-0 shadow-sm";
         btn.setAttribute('aria-pressed', 'true');
-        label.textContent = "ふりがな：ON";
+        label.textContent = "ふりがな:ON";
       } else {
-        root.classList.remove('furigana-on');
-        root.classList.add('furigana-off');
-        btn.className = "bg-slate-600 hover:bg-slate-700 active:scale-95 text-white font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5 border-2 border-slate-700";
+        if (root) {
+          root.classList.remove('furigana-on');
+          root.classList.add('furigana-off');
+        }
+        btn.className = "text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:scale-95 text-emerald-100 px-2.5 sm:px-3 py-2 rounded-xl font-bold transition flex items-center gap-1.5 shrink-0";
         btn.setAttribute('aria-pressed', 'false');
-        label.textContent = "ふりがな：OFF";
+        label.textContent = "ふりがな:OFF";
       }
     }
 
@@ -3254,7 +3259,7 @@ ${extraContext ? `【ユーザーからの補足情報】: ${extraContext}` : ''
             </h3>
             <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
               でてくる ごみを みて、4つの <ruby>箱<rt>はこ</rt></ruby>から <ruby>正<rt>ただ</rt></ruby>しい <ruby>分別<rt>ぶんべつ</rt></ruby>を えらぶゲームだよ！<br>
-              <span class="text-emerald-700 font-bold">※ <ruby>右上<rt>みぎうえ</rt></ruby>の ボタンで <ruby>漢字<rt>かんじ</rt></ruby>の ふりがなを ON / OFF できるよ！</span>
+              <span class="text-emerald-700 font-bold">※ <ruby>画面右上<rt>がめんみぎうえ</rt></ruby>（「<ruby>共通<rt>きょうつう</rt></ruby>ルール」のとなり）の ボタンで <ruby>漢字<rt>かんじ</rt></ruby>の ふりがなを ON / OFF できるよ！</span>
             </p>
           </div>
 
