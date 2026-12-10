@@ -1,0 +1,19 @@
+{
+  "replacements": [
+    {
+      "description": "ヘッダー右上の「共通ルール」ボタンのすぐ左隣に「ふりがな:ON / OFF」切り替えボタンを追加",
+      "before": "                    <button onclick=\"toggleModal('rules-modal', true)\" class=\"text-xs font-bold bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors border border-emerald-500/40 shrink-0\">\n                        <i data-lucide=\"info\" class=\"w-3.5 h-3.5\"></i>\n                        <span>共通ルール</span>\n                    </button>",
+      "after": "                    <button id=\"furigana-toggle-btn\" onclick=\"toggleFurigana()\" class=\"text-xs font-bold bg-amber-500 text-white hover:bg-amber-600 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors border border-amber-300/60 shadow-sm shrink-0\">\n                        <i data-lucide=\"type\" class=\"w-3.5 h-3.5\"></i>\n                        <span id=\"furigana-toggle-text\">ふりがな:ON</span>\n                    </button>\n                    <button onclick=\"toggleModal('rules-modal', true)\" class=\"text-xs font-bold bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors border border-emerald-500/40 shrink-0\">\n                        <i data-lucide=\"info\" class=\"w-3.5 h-3.5\"></i>\n                        <span>共通ルール</span>\n                    </button>"
+    },
+    {
+      "description": "分別ゲーム画面（#view-game）内から元の「ふりがな:ON / OFF」切り替えボタンを削除",
+      "before": "                    <div class=\"flex justify-end mb-2\">\n                        <button id=\"furigana-toggle-btn\" onclick=\"toggleFurigana()\" class=\"text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors border border-amber-300 shadow-sm\">\n                            <i data-lucide=\"type\" class=\"w-3.5 h-3.5\"></i>\n                            <span id=\"furigana-toggle-text\">ふりがな:ON</span>\n                        </button>\n                    </div>",
+      "after": ""
+    },
+    {
+      "description": "toggleFurigana() 内のボタンスタイルをヘッダー背景（緑色）に馴染む配色へ調整",
+      "before": "                if (isFuriganaEnabled) {\n                    document.body.classList.remove('hide-furigana');\n                    btnText.innerText = 'ふりがな:ON';\n                    btn.className = 'text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors border border-amber-300 shadow-sm';\n                } else {\n                    document.body.classList.add('hide-furigana');\n                    btnText.innerText = 'ふりがな:OFF';\n                    btn.className = 'text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors border border-slate-300';\n                }",
+      "after": "                if (isFuriganaEnabled) {\n                    document.body.classList.remove('hide-furigana');\n                    btnText.innerText = 'ふりがな:ON';\n                    btn.className = 'text-xs font-bold bg-amber-500 text-white hover:bg-amber-600 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors border border-amber-300/60 shadow-sm shrink-0';\n                } else {\n                    document.body.classList.add('hide-furigana');\n                    btnText.innerText = 'ふりがな:OFF';\n                    btn.className = 'text-xs font-bold bg-emerald-800/80 text-emerald-200 hover:bg-emerald-800 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors border border-emerald-500/40 shrink-0';\n                }"
+    }
+  ]
+}
